@@ -1,0 +1,3 @@
+# Important companies listed only on BSE (not in NSE's equity list).
+# symbol|name|BSE code
+NSDL|National Securities Depository Ltd (BSE only)|544467

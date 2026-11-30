@@ -43,6 +43,8 @@ NSE_INDEX_NAMES = {"MIC250": "NIFTY MICROCAP 250", "PVTBANK": "NIFTY PRIVATE BAN
                    "DEFENCE": "NIFTY INDIA DEFENCE", "CAPMKT": "NIFTY CAPITAL MARKETS", "CHEM": "NIFTY CHEMICALS"}
 LISTS = json.load(open(os.path.join(os.path.dirname(__file__), "index_lists.json")))
 
+BSE_CODES = {}
+
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"}
 
 
@@ -65,6 +67,16 @@ def nse_symbols():
         log("NSE list failed:", e)
     fb = os.path.join(os.path.dirname(__file__), "symbols.txt")
     return {l.split("|")[0]: l.split("|")[1].strip() for l in open(fb) if "|" in l}
+
+
+def extra_bse():
+    out = {}
+    p = os.path.join(os.path.dirname(__file__), "extra_bse.txt")
+    for l in open(p):
+        if l.strip() and not l.startswith("#"):
+            sym, name, code = (x.strip() for x in l.split("|"))
+            out[sym] = (name, code)
+    return out
 
 
 def history(syms):
@@ -99,7 +111,8 @@ def history_one(sym):
     newer listings), then the BSE ticker. Returns (DataFrame, source) or (None, reason)."""
     import yfinance as yf
     reason = "no data on Yahoo"
-    for t in (sym + ".NS", sym + ".BO"):
+    tickers = [sym + ".NS", sym + ".BO"] + ([BSE_CODES[sym] + ".BO"] if sym in BSE_CODES else [])
+    for t in tickers:
         for kw in ({"start": "1990-01-01"}, {"period": "10y"}, {"period": "5y"}, {"period": "1y"}):
             try:
                 d = yf.download(t, interval="1d", auto_adjust=False, progress=False, timeout=60, **kw)
@@ -107,11 +120,9 @@ def history_one(sym):
                     d.columns = d.columns.get_level_values(0)
                 d = d[["Open", "High", "Low", "Close"]].dropna()
                 d = d[(d["High"] > 0) & (d["Low"] > 0)]
-                if len(d) >= 60:
+                if len(d) >= 1:  # new listings: keep even a few days (cube levels + counts from listing day)
                     d.index = pd.to_datetime(d.index).tz_localize(None)
                     return d, t
-                if len(d):
-                    reason = f"only {len(d)} trading days"
             except Exception as e:
                 reason = str(e)[:80]
     return None, reason
@@ -196,8 +207,9 @@ def record(s, name, d, ev_hist):
     piv = pivots(d)
     win = windows(piv)
     st = astro_stats(d, ev_hist)
-    last, prev = float(d["Close"].iloc[-1]), float(d["Close"].iloc[-2])
-    major = [p for p in piv if p[1] in ("W", "ATH", "ATL", "52W")][-12:]
+    last = float(d["Close"].iloc[-1])
+    prev = float(d["Close"].iloc[-2]) if len(d) > 1 else last
+    major = [p for p in piv if p[1] in ("W", "ATH", "ATL", "52W", "LIST")][-12:]
     rec = {"s": s, "n": name, "asof": d.index[-1].date().isoformat(), "last": round(last, 2),
            "first": d.index[0].date().isoformat(),
            "piv": [[p[0], p[1], p[2].isoformat(), round(p[3], 2)] for p in major],
@@ -231,8 +243,11 @@ def pivots(d):
     if len(y):
         out.append(("H", "52W", y["High"].idxmax().date(), float(y["High"].max())))
         out.append(("L", "52W", y["Low"].idxmin().date(), float(y["Low"].min())))
+    # listing day counts as a major pivot for stocks that listed within the data (Yahoo history starts ~1996-2002)
+    if d.index[0] >= pd.Timestamp("2005-01-01") and d.index[0].date() not in {p[2] for p in out}:
+        out.append(("I", "LIST", d.index[0].date(), float(d["Close"].iloc[0])))
     # de-duplicate same date & side, keep the strongest label
-    rank = {"ATH": 4, "ATL": 4, "W": 3, "52W": 2, "D": 1}
+    rank = {"LIST": 5, "ATH": 4, "ATL": 4, "W": 3, "52W": 2, "D": 1}
     best = {}
     for p in out:
         k = (p[0], p[2])
@@ -241,7 +256,7 @@ def pivots(d):
     return sorted(best.values(), key=lambda p: p[2])
 
 
-WEIGHT = {"ATH": 3, "ATL": 3, "W": 2, "52W": 2, "D": 1}
+WEIGHT = {"LIST": 3, "ATH": 3, "ATL": 3, "W": 2, "52W": 2, "D": 1}
 
 
 def windows(piv):
@@ -356,6 +371,10 @@ def main():
     keep = {}
     missing_stocks = []
     names = nse_symbols()
+    for sym, (nm, code) in extra_bse().items():
+        if sym not in names:
+            names[sym] = nm
+            BSE_CODES[sym] = code
     syms = sorted(names)
     meta = []
     B = 40

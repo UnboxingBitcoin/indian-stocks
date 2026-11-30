@@ -278,8 +278,8 @@ function renderTime(){
 }
 
 /* ---------- stock sheet: time & astro ---------- */
-const TF={W:"weekly",D:"daily",ATH:"all-time",ATL:"all-time","52W":"52-week"};
-function why(w){const [cyc,side,tf,d]=w;const u=cyc.endsWith("w")?" weeks":" days";return`${cyc.slice(0,-1)}${u} from ${TF[tf]} ${side==="H"?"high":"low"} ${dfmt(d)}`}
+const TF={W:"weekly",D:"daily",ATH:"all-time",ATL:"all-time","52W":"52-week",LIST:"listing"};
+function why(w){const [cyc,side,tf,d]=w;const u=cyc.endsWith("w")?" weeks":" days";return`${cyc.slice(0,-1)}${u} from ${side==="I"?"listing day":TF[tf]+" "+(side==="H"?"high":"low")} ${dfmt(d)}`}
 async function stockTime(sym,price,noLv){
   const box=$("#sh-time");if(!box)return;
   let d;try{const r=await fetch(DATA+"s/"+encodeURIComponent(sym)+".json?d="+(st.meta?.asof||""));if(!r.ok)throw 0;d=await r.json()}catch(e){box.innerHTML=`<div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>Gann time</h2><div class="empty">${st.meta?"No history for this stock.":"Appears after the first nightly run."}</div></div>`;return}
@@ -288,7 +288,7 @@ async function stockTime(sym,price,noLv){
   let h=`<div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>Pivot windows ahead</h2><div class="sub" style="margin-bottom:4px">Gann day and week counts from major highs and lows, stacking on the same dates.</div>`;
   h+=wins.map(w=>`<div class="win ${w.a<=t&&w.b>=t?"now":""}"><div class="wd">${dshort(w.a)}${w.b!==w.a?" – "+dfmt(w.b):", "+new Date(w.a).getFullYear()}<span class="sc">score ${w.sc} · ${w.n} cycles</span></div><div class="why">${w.why.slice(0,3).map(why).map(esc).join("<br>")}</div></div>`).join("")||'<div class="empty">No strong windows in the next year.</div>';
   h+=`</div><div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>Major highs & lows</h2>`;
-  h+=d.piv.slice().reverse().map(p=>`<div class="ar"><span class="k">${p[0]==="H"?"▲ High":"▼ Low"} <span class="sub">${TF[p[1]]}</span></span><span class="v">${dfmt(p[2])}</span>${noLv?"":`<span class="v" style="width:84px">${sym.startsWith("IDX_")?"":"₹"}${fmt(p[3])}</span>`}</div>`).join("");
+  h+=d.piv.slice().reverse().map(p=>`<div class="ar"><span class="k">${p[0]==="I"?"● Listed":p[0]==="H"?"▲ High":"▼ Low"} ${p[0]==="I"?"":`<span class="sub">${TF[p[1]]}</span>`}</span><span class="v">${dfmt(p[2])}</span>${noLv?"":`<span class="v" style="width:84px">${sym.startsWith("IDX_")?"":"₹"}${fmt(p[3])}</span>`}</div>`).join("");
   h+=`<div class="sub" style="margin-top:6px">History from ${dfmt(d.first)} · data as of ${dfmt(d.asof)}</div></div>`;
   const cats=Object.entries(d.astro||{}).map(([k,v])=>({k,n:v[0],hit:v[1],base:v[2],mv:v[3],mvAll:v[4],rate:v[1]/v[0]})).map(x=>({...x,lift:x.base?x.rate/x.base:0})).sort((a,b)=>b.lift-a.lift);
   if(cats.length){
