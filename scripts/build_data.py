@@ -94,6 +94,29 @@ def history(syms):
     return res
 
 
+def history_one(sym):
+    """Retry a single stock: NSE ticker with an explicit start date (Yahoo rejects period='max' for some
+    newer listings), then the BSE ticker. Returns (DataFrame, source) or (None, reason)."""
+    import yfinance as yf
+    reason = "no data on Yahoo"
+    for t in (sym + ".NS", sym + ".BO"):
+        for kw in ({"start": "1990-01-01"}, {"period": "10y"}, {"period": "5y"}, {"period": "1y"}):
+            try:
+                d = yf.download(t, interval="1d", auto_adjust=False, progress=False, timeout=60, **kw)
+                if isinstance(d.columns, pd.MultiIndex):
+                    d.columns = d.columns.get_level_values(0)
+                d = d[["Open", "High", "Low", "Close"]].dropna()
+                d = d[(d["High"] > 0) & (d["Low"] > 0)]
+                if len(d) >= 60:
+                    d.index = pd.to_datetime(d.index).tz_localize(None)
+                    return d, t
+                if len(d):
+                    reason = f"only {len(d)} trading days"
+            except Exception as e:
+                reason = str(e)[:80]
+    return None, reason
+
+
 def swings(h, l, k, confirm=True):
     """Indices of swing highs / lows: extreme within ±k bars."""
     n = len(h)
@@ -331,6 +354,7 @@ def main():
                     log("index record fail", code, e)
     NEEDED = {s for c in missing for s in LISTS.get(c, [])}
     keep = {}
+    missing_stocks = []
     names = nse_symbols()
     syms = sorted(names)
     meta = []
@@ -346,6 +370,20 @@ def main():
                 meta.append(record(s, names.get(s, s), d, ev_hist))
             except Exception as e:
                 log("fail", s, e)
+        for s in batch:
+            if s in hist:
+                continue
+            d, src = history_one(s)
+            if d is None:
+                missing_stocks.append([s, names.get(s, s), src])
+                continue
+            log("retry ok", s, src, len(d))
+            if s in NEEDED:
+                keep[s] = d[d.index >= pd.Timestamp(ASTRO_FROM)]
+            try:
+                meta.append(record(s, names.get(s, s), d, ev_hist))
+            except Exception as e:
+                log("fail", s, e)
         time.sleep(1.5)
     for code in missing:
         d = equal_weight(LISTS.get(code, []), keep)
@@ -355,9 +393,9 @@ def main():
                 idx_rows.append(record("IDX_" + code, code, d, ev_hist) + ["EQW"])
             except Exception as e:
                 log("index record fail", code, e)
-    json.dump({"asof": TODAY.isoformat(), "cols": ["sym", "name", "last", "chg", "winA", "winB", "winScore"], "rows": meta, "idx": idx_rows},
+    json.dump({"asof": TODAY.isoformat(), "cols": ["sym", "name", "last", "chg", "winA", "winB", "winScore"], "rows": meta, "idx": idx_rows, "missing": missing_stocks},
               open(os.path.join(OUT, "meta.json"), "w"), separators=(",", ":"))
-    log("done", len(meta), "stocks")
+    log("done", len(meta), "stocks; still missing", len(missing_stocks), [m[0] for m in missing_stocks])
     if len(meta) < 200:
         sys.exit("too few stocks fetched; not publishing")
 

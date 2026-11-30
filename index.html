@@ -70,7 +70,7 @@
     <div class="section">
       <h2>Data</h2>
       <div style="font-size:14px">Prices come from Google Finance through the screener's Google Sheet, delayed up to about 20 minutes. Index lists are NSE's official constituents (Nov 2026). The page refreshes every 5 minutes while open.</div>
-      <div class="sub" id="loaded-at" style="margin-top:8px"></div>
+      <div class="sub" id="loaded-at" style="margin-top:8px"></div><div id="missing"></div>
       <div style="font-size:14px;margin-top:8px">Pivot windows and astro history come from a nightly job (Mon–Fri, about 6:10 pm IST) that reads every NSE stock's full daily history.</div>
       <details><summary>How pivot windows work</summary><ul class="plain"><li>Major pivots: weekly swing highs and lows (highest or lowest within ±13 weeks, full history), daily swings (±20 days, last 3 years), all-time and 52-week high and low.</li><li>From each pivot the job counts 30, 45, 49, 60, 63, 64, 72, 84, 90, 98, 100, 108, 120, 135, 144, 147, 180, 196, 216, 225, 240, 270, 288, 315, 343, 360, 432, 512, 540, 576, 720, 729, 1000, 1080 and 1440 days and weeks ahead.</li><li>Dates within 4 days of each other are grouped into one window. Score = number of cycles, with weekly and all-time pivots and week counts weighted higher.</li></ul></details>
       <details><summary>How astro history works</summary><ul class="plain"><li>Events since 2005 from Swiss Ephemeris, Lahiri sidereal for sign changes: eclipses, new and full moons, stations, ingress of Mars, Jupiter, Saturn, Rahu and the outer planets, and aspects between the slow planets.</li><li>A hit = the stock made a turning point (highest or lowest within ±10 days) within 2 trading days of the event.</li><li>Base = how often any random day is that close to a turning point for the same stock. Only categories with 5+ past events are shown. A rate well above base, over many events, is what matters.</li></ul></details>
@@ -120,6 +120,7 @@ async function loadNightly(){
     st.idxMeta={};if(m&&m.idx)m.idx.forEach(r=>{st.idxMeta[r[1]]={sym:r[0],code:r[1],last:r[2],chg:r[3],wa:r[4],wb:r[5],ws:r[6],tk:r[7]}});
     if(st.idx.length){renderHome();if(st.sel)renderDetail()}
   }catch(e){}
+  const mm=st.meta;if(mm&&mm.missing&&mm.missing.length)$("#missing").innerHTML=`<details><summary>${mm.missing.length} NSE stocks without price history</summary><ul class="plain">${mm.missing.map(x=>`<li><b>${esc(x[0])}</b> ${esc(x[1])}: ${esc(x[2])}</li>`).join("")}</ul></details>`;
   renderTime();
 }
 async function load(){
