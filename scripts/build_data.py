@@ -58,6 +58,7 @@ def nse_symbols():
         req = urllib.request.Request("https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv", headers=UA)
         df = pd.read_csv(io.BytesIO(urllib.request.urlopen(req, timeout=60).read()))
         df.columns = [c.strip() for c in df.columns]
+        NSE_ISIN.update(df["ISIN NUMBER"].astype(str).str.strip())
         df = df[df["SERIES"].str.strip().isin(["EQ", "BE"])]
         out = {r["SYMBOL"].strip(): r["NAME OF COMPANY"].strip() for _, r in df.iterrows()}
         log("NSE list:", len(out))
@@ -67,6 +68,64 @@ def nse_symbols():
         log("NSE list failed:", e)
     fb = os.path.join(os.path.dirname(__file__), "symbols.txt")
     return {l.split("|")[0]: l.split("|")[1].strip() for l in open(fb) if "|" in l}
+
+
+NSE_ISIN = set()
+MIN_MCAP_CR = 1000  # BSE-only stocks: keep those with market cap of at least Rs 1,000 crore
+DATA_URL = "https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/data/"
+
+
+def bse_only():
+    """BSE-listed companies whose ISIN is not on NSE and market cap >= MIN_MCAP_CR.
+    Full scan on Mondays (or if no saved list); other days reuse last published list."""
+    prev = None
+    try:
+        prev = json.loads(urllib.request.urlopen(DATA_URL + "bse_only.json", timeout=30).read())
+    except Exception:
+        pass
+    if prev and TODAY.weekday() != 0 and prev.get("rows"):
+        log("BSE-only: reusing", len(prev["rows"]), "from", prev.get("asof"))
+        return prev
+    try:
+        url = ("https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry="
+               "&segment=Equity&status=Active")
+        hdr = {**UA, "Referer": "https://www.bseindia.com/", "Origin": "https://www.bseindia.com",
+               "Accept": "application/json, text/plain, */*"}
+        lst = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=90).read())
+        log("BSE list:", len(lst), "fields:", list(lst[0].keys()) if lst else None)
+    except Exception as e:
+        log("BSE list failed:", e)
+        return prev or {"asof": None, "rows": []}
+    if len(NSE_ISIN) < 1000:
+        log("NSE ISINs unavailable; keeping previous BSE-only list")
+        return prev or {"asof": None, "rows": []}
+    cand = []
+    for x in lst:
+        isin = str(x.get("ISIN_NUMBER") or "").strip()
+        if not isin.startswith("INE") or isin in NSE_ISIN:
+            continue
+        code = str(x.get("SCRIP_CD") or "").strip()
+        sym = str(x.get("scrip_id") or code).strip().upper()
+        name = str(x.get("Issuer_Name") or x.get("Scrip_Name") or sym).strip()
+        mc = None
+        for k in ("Mktcap", "MKTCAP", "Mktcap_cr"):
+            try:
+                mc = float(str(x.get(k, "")).replace(",", ""))
+                break
+            except Exception:
+                pass
+        cand.append([sym, name, code, mc])
+    log("BSE-only candidates:", len(cand), "with mcap field:", sum(c[3] is not None for c in cand))
+    if sum(c[3] is not None for c in cand) < len(cand) * 0.5:  # no usable mcap in the list: ask Yahoo
+        import yfinance as yf
+        for c in cand:
+            try:
+                c[3] = (yf.Ticker(c[2] + ".BO").fast_info.market_cap or 0) / 1e7
+            except Exception:
+                c[3] = None
+    rows = sorted([c for c in cand if c[3] and c[3] >= MIN_MCAP_CR], key=lambda c: -c[3])
+    log("BSE-only >= Rs", MIN_MCAP_CR, "cr:", len(rows), [r[0] for r in rows[:30]])
+    return {"asof": TODAY.isoformat(), "rows": [[r[0], r[1], r[2], round(r[3])] for r in rows]}
 
 
 def extra_bse():
@@ -111,7 +170,7 @@ def history_one(sym):
     newer listings), then the BSE ticker. Returns (DataFrame, source) or (None, reason)."""
     import yfinance as yf
     reason = "no data on Yahoo"
-    tickers = [sym + ".NS", sym + ".BO"] + ([BSE_CODES[sym] + ".BO"] if sym in BSE_CODES else [])
+    tickers = [BSE_CODES[sym] + ".BO", sym + ".BO"] if sym in BSE_CODES else [sym + ".NS", sym + ".BO"]
     for t in tickers:
         for kw in ({"start": "1990-01-01"}, {"period": "10y"}, {"period": "5y"}, {"period": "1y"}):
             try:
@@ -371,7 +430,11 @@ def main():
     keep = {}
     missing_stocks = []
     names = nse_symbols()
-    for sym, (nm, code) in extra_bse().items():
+    bo = bse_only()
+    json.dump(bo, open(os.path.join(OUT, "bse_only.json"), "w"), separators=(",", ":"))
+    extras = {r[0]: (r[1] + " (BSE)", r[2]) for r in bo.get("rows", [])}
+    extras.update(extra_bse())
+    for sym, (nm, code) in extras.items():
         if sym not in names:
             names[sym] = nm
             BSE_CODES[sym] = code
@@ -380,7 +443,7 @@ def main():
     B = 40
     for b in range(0, len(syms), B):
         batch = syms[b:b + B]
-        hist = history(batch)
+        hist = history([s for s in batch if s not in BSE_CODES])
         log(f"{b + len(batch)}/{len(syms)} got {len(hist)}")
         for s, d in hist.items():
             if s in NEEDED:
