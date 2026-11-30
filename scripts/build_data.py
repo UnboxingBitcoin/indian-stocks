@@ -136,6 +136,8 @@ def bse_only():
         name = x.get("longName") or x.get("shortName") or base
         if base in nse_syms or norm_name(name) in nse_names:
             continue
+        if re.search(r"\b(trust|reit|invit|fund)\b", str(name).lower()):  # REITs/InvITs are not company stocks
+            continue
         mc = (x.get("marketCap") or 0) / 1e7
         if mc >= MIN_MCAP_CR:
             rows.append([base, name, base, round(mc)])
