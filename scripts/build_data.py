@@ -4,7 +4,7 @@ Writes JSON into OUT (default ./out):
   astro.json           astro events (recent + upcoming) and Gann seasonal pressure dates
   s/<SYMBOL>.json      one file per stock
 """
-import datetime as dt, io, json, math, os, sys, time, urllib.request
+import datetime as dt, io, json, math, os, re, sys, time, urllib.request
 import numpy as np
 import pandas as pd
 
@@ -59,8 +59,17 @@ def nse_symbols():
         df = pd.read_csv(io.BytesIO(urllib.request.urlopen(req, timeout=60).read()))
         df.columns = [c.strip() for c in df.columns]
         NSE_ISIN.update(df["ISIN NUMBER"].astype(str).str.strip())
+        NSE_NAMES.update({str(r["SYMBOL"]).strip(): str(r["NAME OF COMPANY"]).strip() for _, r in df.iterrows()})
         df = df[df["SERIES"].str.strip().isin(["EQ", "BE"])]
         out = {r["SYMBOL"].strip(): r["NAME OF COMPANY"].strip() for _, r in df.iterrows()}
+        try:  # NSE SME (Emerge) companies also count as NSE-listed
+            rq = urllib.request.Request("https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv", headers=UA)
+            sm = pd.read_csv(io.BytesIO(urllib.request.urlopen(rq, timeout=60).read()))
+            sm.columns = [c.strip() for c in sm.columns]
+            NSE_NAMES.update({str(r["SYMBOL"]).strip(): str(r["NAME_OF_COMPANY" if "NAME_OF_COMPANY" in sm.columns else "NAME OF COMPANY"]).strip() for _, r in sm.iterrows()})
+            log("NSE SME list:", len(sm))
+        except Exception as e:
+            log("NSE SME list failed:", e)
         log("NSE list:", len(out))
         if len(out) > 1000:
             return out
@@ -71,13 +80,21 @@ def nse_symbols():
 
 
 NSE_ISIN = set()
+NSE_NAMES = {}
 MIN_MCAP_CR = 1000  # BSE-only stocks: keep those with market cap of at least Rs 1,000 crore
 DATA_URL = "https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/data/"
 
 
+def norm_name(n):
+    n = re.sub(r"[^a-z0-9 ]", " ", str(n).lower().replace("&", " and "))
+    n = re.sub(r"\b(limited|ltd|the|india|co|company|corporation|corp|inc|pvt|private)\b", " ", n)
+    return " ".join(n.split())
+
+
 def bse_only():
-    """BSE-listed companies whose ISIN is not on NSE and market cap >= MIN_MCAP_CR.
-    Full scan on Mondays (or if no saved list); other days reuse last published list."""
+    """BSE stocks with market cap >= MIN_MCAP_CR that are not listed on NSE (Yahoo screener, exchange BSE).
+    A stock counts as NSE-listed if its symbol or company name matches NSE's equity list.
+    Full scan on Mondays (or if no saved list); other days reuse the last published list."""
     prev = None
     try:
         prev = json.loads(urllib.request.urlopen(DATA_URL + "bse_only.json", timeout=30).read())
@@ -86,46 +103,44 @@ def bse_only():
     if prev and TODAY.weekday() != 0 and prev.get("rows"):
         log("BSE-only: reusing", len(prev["rows"]), "from", prev.get("asof"))
         return prev
-    try:
-        url = ("https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry="
-               "&segment=Equity&status=Active")
-        hdr = {**UA, "Referer": "https://www.bseindia.com/", "Origin": "https://www.bseindia.com",
-               "Accept": "application/json, text/plain, */*"}
-        lst = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=90).read())
-        log("BSE list:", len(lst), "fields:", list(lst[0].keys()) if lst else None)
-    except Exception as e:
-        log("BSE list failed:", e)
+    if len(NSE_NAMES) < 1000:
+        log("NSE list unavailable; keeping previous BSE-only list")
         return prev or {"asof": None, "rows": []}
-    if len(NSE_ISIN) < 1000:
-        log("NSE ISINs unavailable; keeping previous BSE-only list")
+    import yfinance as yf
+    from yfinance import EquityQuery as Q
+    q = Q("and", [Q("eq", ["exchange", "BSE"]), Q("gte", ["intradaymarketcap", MIN_MCAP_CR * 1e7])])
+    quotes, off = [], 0
+    while True:
+        try:
+            r = yf.screen(q, size=250, offset=off, sortField="intradaymarketcap", sortAsc=False)
+        except Exception as e:
+            log("BSE screen failed at", off, e)
+            break
+        qs = r.get("quotes", [])
+        quotes += qs
+        off += len(qs)
+        if not qs or off >= (r.get("total") or 0):
+            break
+        time.sleep(1)
+    log("BSE stocks >= Rs", MIN_MCAP_CR, "cr on Yahoo:", len(quotes))
+    if len(quotes) < 500:
         return prev or {"asof": None, "rows": []}
-    cand = []
-    for x in lst:
-        isin = str(x.get("ISIN_NUMBER") or "").strip()
-        if not isin.startswith("INE") or isin in NSE_ISIN:
+    nse_syms = set(NSE_NAMES)
+    nse_names = {norm_name(v) for v in NSE_NAMES.values()}
+    rows = []
+    for x in quotes:
+        tk = str(x.get("symbol", ""))
+        if not tk.endswith(".BO"):
             continue
-        code = str(x.get("SCRIP_CD") or "").strip()
-        sym = str(x.get("scrip_id") or code).strip().upper()
-        name = str(x.get("Issuer_Name") or x.get("Scrip_Name") or sym).strip()
-        mc = None
-        for k in ("Mktcap", "MKTCAP", "Mktcap_cr"):
-            try:
-                mc = float(str(x.get(k, "")).replace(",", ""))
-                break
-            except Exception:
-                pass
-        cand.append([sym, name, code, mc])
-    log("BSE-only candidates:", len(cand), "with mcap field:", sum(c[3] is not None for c in cand))
-    if sum(c[3] is not None for c in cand) < len(cand) * 0.5:  # no usable mcap in the list: ask Yahoo
-        import yfinance as yf
-        for c in cand:
-            try:
-                c[3] = (yf.Ticker(c[2] + ".BO").fast_info.market_cap or 0) / 1e7
-            except Exception:
-                c[3] = None
-    rows = sorted([c for c in cand if c[3] and c[3] >= MIN_MCAP_CR], key=lambda c: -c[3])
-    log("BSE-only >= Rs", MIN_MCAP_CR, "cr:", len(rows), [r[0] for r in rows[:30]])
-    return {"asof": TODAY.isoformat(), "rows": [[r[0], r[1], r[2], round(r[3])] for r in rows]}
+        base = tk[:-3].upper()
+        name = x.get("longName") or x.get("shortName") or base
+        if base in nse_syms or norm_name(name) in nse_names:
+            continue
+        mc = (x.get("marketCap") or 0) / 1e7
+        if mc >= MIN_MCAP_CR:
+            rows.append([base, name, base, round(mc)])
+    log("BSE-only >= Rs", MIN_MCAP_CR, "cr:", len(rows), [r[0] for r in rows[:40]])
+    return {"asof": TODAY.isoformat(), "rows": rows}
 
 
 def extra_bse():
