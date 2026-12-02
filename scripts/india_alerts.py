@@ -9,6 +9,10 @@ import datetime as dt, json, math, os, time, urllib.parse, urllib.request, http.
 TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
 RUN_MIN = int(os.environ.get("RUN_MIN", "330"))
 COOLDOWN_MIN, POLL_S, CHEAP = 10, 60, 100
+MAX_PER_DAY = 3          # each stock-line alerts at most 3 times a day, at least 10 min apart
+MIN_MCAP_CR = 1000       # only stocks worth Rs 1,000 crore or more (indices always included)
+MIN_PRICE = 20           # skip penny stocks under Rs 20
+BUNDLE_OVER = 5          # 5 or fewer touches in the same minute arrive as separate alerts
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 OPEN, CLOSE = dt.time(9, 15), dt.time(15, 30)
 DATA = "https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/data/"
@@ -42,14 +46,15 @@ def quotes(tickers):
     for i in range(0, len(tickers), 150):
         part = tickers[i:i + 150]
         url = ("https://query2.finance.yahoo.com/v7/finance/quote?fields=regularMarketPrice,regularMarketDayHigh,"
-               "regularMarketDayLow,regularMarketTime&symbols=" + urllib.parse.quote(",".join(part)) + "&crumb=" + urllib.parse.quote(crumb))
+               "regularMarketDayLow,regularMarketTime,marketCap&symbols=" + urllib.parse.quote(",".join(part)) + "&crumb=" + urllib.parse.quote(crumb))
         for attempt in range(2):
             try:
                 res = json.loads(fetch(url))["quoteResponse"]["result"]
                 for q in res:
                     p, lo, hi = q.get("regularMarketPrice"), q.get("regularMarketDayLow"), q.get("regularMarketDayHigh")
                     if p and lo and hi:
-                        out[q["symbol"]] = (float(p), float(lo), float(hi), int(q.get("regularMarketTime") or 0))
+                        out[q["symbol"]] = (float(p), float(lo), float(hi), int(q.get("regularMarketTime") or 0),
+                                            float(q.get("marketCap") or 0))
                 break
             except Exception as e:
                 if attempt == 0:
@@ -94,7 +99,7 @@ def main():
         return
     st = json.load(open(STATE)) if os.path.exists(STATE) else {}
     today = dt.datetime.now(IST).date().isoformat()
-    if st.get("day") != today:
+    if st.get("day") != today or any(not isinstance(v, list) for v in st.get("sent", {}).values()):
         st = {"day": today, "seen": {}, "sent": {}}
     seen, sent = st["seen"], st["sent"]  # seen: ticker -> [price, low, high]
     u = universe()
@@ -116,12 +121,16 @@ def main():
             print("no trading today (holiday?)", flush=True)
             break
         hits = []
-        for tk, (p, lo, hi, mt) in q.items():
+        for tk, (p, lo, hi, mt, mc) in q.items():
             if dt.datetime.fromtimestamp(mt, IST).date() != now.date():
                 continue
+            is_index = u[tk][1].startswith("Index ")
+            if not is_index and (p < MIN_PRICE or mc < MIN_MCAP_CR * 1e7):
+                continue
             prev = seen.get(tk)
-            if prev is None:  # first look today: whole day range so far
-                ranges = [(lo, hi)]
+            if prev is None:  # first look today: just record, no catch-up alerts for earlier touches
+                seen[tk] = [p, lo, hi]
+                continue
             else:
                 pp, plo, phi = prev
                 ranges = [(min(pp, p), max(pp, p))]
@@ -133,18 +142,19 @@ def main():
             for a, b in ranges:
                 for n, d, lvl in primary_between(a, b, p):
                     key = f"{tk}|{n}|{d}"
-                    if time.time() - sent.get(key, 0) >= COOLDOWN_MIN * 60:
-                        sent[key] = time.time()
-                        hits.append((u[tk][0], u[tk][1], n, d, lvl, p))
+                    times = sent.get(key, [])
+                    if len(times) < MAX_PER_DAY and (not times or time.time() - times[-1] >= COOLDOWN_MIN * 60):
+                        sent[key] = times + [time.time()]
+                        hits.append((u[tk][0], u[tk][1], n, d, lvl, p, len(sent[key])))
         if hits:
             try:
-                if len(hits) <= 3:
-                    for sym, name, n, d, lvl, p in hits:
+                if len(hits) <= BUNDLE_OVER:
+                    for sym, name, n, d, lvl, p, k in hits:
                         lab = f"{n}³" + (f"/{d}" if d > 1 else "")
-                        push(f"{sym} at primary cube {lvl:,.2f}",
+                        push(f"{sym} at primary cube {lvl:,.2f}" + (f" ({k} of {MAX_PER_DAY} today)" if k > 1 else ""),
                              f"{name}: price {p:,.2f} touched {lab} = {lvl:,.2f} at {now:%H:%M} IST.", "high", "rotating_light")
                 else:
-                    lines = [f"{s} {lvl:,.2f} ({n}³{'/' + str(d) if d > 1 else ''}) · now {p:,.2f}" for s, _, n, d, lvl, p in hits]
+                    lines = [f"{s} {lvl:,.2f} ({n}³{'/' + str(d) if d > 1 else ''}) · now {p:,.2f}" for s, _, n, d, lvl, p, k in hits]
                     push(f"{len(hits)} stocks at primary cubes", "\n".join(lines[:40]) + (f"\n+{len(lines) - 40} more" if len(lines) > 40 else ""),
                          "high", "rotating_light")
                 print(now.strftime("%H:%M"), "alerts", [(h[0], round(h[4], 2)) for h in hits], flush=True)
