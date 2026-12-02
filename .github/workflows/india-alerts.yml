@@ -1,0 +1,48 @@
+name: India primary cube alerts
+on:
+  schedule:
+    - cron: "15 3 * * 1-5"   # 8:45 IST; waits for 9:15 open
+    - cron: "45 3 * * 1-5"   # backups in case GitHub starts late
+    - cron: "30 4 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      run_min:
+        description: "Minutes to watch (default 330)"
+        default: "330"
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: india-alerts
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Load state
+        run: git clone -q --depth 1 -b india-alerts "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" st || (mkdir st && cd st && git init -q -b india-alerts)
+      - uses: actions/checkout@v4
+        with:
+          path: code
+      - name: Watch
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          RUN_MIN: ${{ inputs.run_min || '330' }}
+        working-directory: st
+        run: python ../code/scripts/india_alerts.py
+      - name: Save state
+        if: always()
+        working-directory: st
+        run: |
+          [ -f state.json ] || exit 0
+          git config user.name "gann-bot"; git config user.email "gann-bot@users.noreply.github.com"
+          git checkout -q --orphan tmp && git add state.json && git commit -qm "state $(date -u +%FT%TZ)"
+          git push -fq "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" tmp:india-alerts
+      - name: Continue if the market is still open
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          now=$(TZ=Asia/Kolkata date +%H%M); dow=$(TZ=Asia/Kolkata date +%u)
+          if [ "$dow" -le 5 ] && [ "$now" -lt 1525 ]; then gh api -X POST repos/${{ github.repository }}/actions/workflows/india-alerts.yml/dispatches -f ref=main; fi
