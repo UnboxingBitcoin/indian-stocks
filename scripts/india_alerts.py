@@ -2,7 +2,7 @@
 
 Every POLL_S seconds it reads Yahoo quotes (price, day high, day low) for every stock in the nightly
 meta.json (all NSE + BSE-only + indices with a Yahoo ticker) and sends an ntfy alert when the price
-range since the last poll touches a primary cube line (n³; n³/10 for stocks under Rs 100).
+range since the last poll comes within 0.2% of a primary cube line (n³; n³/10 for stocks under Rs 100).
 Each stock-line alerts at most once every COOLDOWN_MIN minutes. Several alerts in one poll are bundled."""
 import datetime as dt, json, math, os, time, urllib.parse, urllib.request, http.cookiejar
 
@@ -12,6 +12,7 @@ COOLDOWN_MIN, POLL_S, CHEAP = 10, 60, 100
 MAX_PER_DAY = 3          # each stock-line alerts at most 3 times a day, at least 10 min apart
 MIN_MCAP_CR = 1000       # only stocks worth Rs 1,000 crore or more (indices always included)
 MIN_PRICE = 20           # skip penny stocks under Rs 20
+NEAR = 0.002             # alert when price comes within 0.2% of a primary cube line
 BUNDLE_OVER = 5          # 5 or fewer touches in the same minute arrive as separate alerts
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 OPEN, CLOSE = dt.time(9, 15), dt.time(15, 30)
@@ -140,7 +141,7 @@ def main():
                     ranges.append((lo, plo))
             seen[tk] = [p, lo, hi]
             for a, b in ranges:
-                for n, d, lvl in primary_between(a, b, p):
+                for n, d, lvl in primary_between(a / (1 + NEAR), b / (1 - NEAR), p):
                     key = f"{tk}|{n}|{d}"
                     times = sent.get(key, [])
                     if len(times) < MAX_PER_DAY and (not times or time.time() - times[-1] >= COOLDOWN_MIN * 60):
@@ -151,11 +152,11 @@ def main():
                 if len(hits) <= BUNDLE_OVER:
                     for sym, name, n, d, lvl, p, k in hits:
                         lab = f"{n}³" + (f"/{d}" if d > 1 else "")
-                        push(f"{sym} at primary cube {lvl:,.2f}" + (f" ({k} of {MAX_PER_DAY} today)" if k > 1 else ""),
-                             f"{name}: price {p:,.2f} touched {lab} = {lvl:,.2f} at {now:%H:%M} IST.", "high", "rotating_light")
+                        push(f"{sym} near primary cube {lvl:,.2f}" + (f" ({k} of {MAX_PER_DAY} today)" if k > 1 else ""),
+                             f"{name}: price {p:,.2f} is within 0.2% of {lab} = {lvl:,.2f} ({p / lvl - 1:+.2%}) at {now:%H:%M} IST.", "high", "rotating_light")
                 else:
                     lines = [f"{s} {lvl:,.2f} ({n}³{'/' + str(d) if d > 1 else ''}) · now {p:,.2f}" for s, _, n, d, lvl, p, k in hits]
-                    push(f"{len(hits)} stocks at primary cubes", "\n".join(lines[:40]) + (f"\n+{len(lines) - 40} more" if len(lines) > 40 else ""),
+                    push(f"{len(hits)} stocks near primary cubes", "\n".join(lines[:40]) + (f"\n+{len(lines) - 40} more" if len(lines) > 40 else ""),
                          "high", "rotating_light")
                 print(now.strftime("%H:%M"), "alerts", [(h[0], round(h[4], 2)) for h in hits], flush=True)
             except Exception as e:
