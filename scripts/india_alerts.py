@@ -13,6 +13,9 @@ MAX_PER_DAY = 3          # each stock-line alerts at most 3 times a day, at leas
 MIN_MCAP_CR = 1000       # only stocks worth Rs 1,000 crore or more (indices always included)
 MIN_PRICE = 20           # skip penny stocks under Rs 20
 NEAR = 0.002             # alert when price comes within 0.2% of a primary cube line
+# Indices that also get secondary (n³/10) and tertiary (n³/100) cube alerts, each with its own band
+FULL_TIERS = {"^NSEI": "NIFTY 50"}
+TIER_NEAR = [("Primary cube", 1, 0.0025), ("Secondary cube", 10, 0.0011), ("Tertiary cube", 100, 0.0005)]
 BUNDLE_OVER = 5          # 5 or fewer touches in the same minute arrive as separate alerts
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 OPEN, CLOSE = dt.time(9, 15), dt.time(15, 30)
@@ -141,21 +144,33 @@ def main():
                     ranges.append((lo, plo))
             seen[tk] = [p, lo, hi]
             for a, b in ranges:
-                for n, d, lvl in primary_between(a / (1 + NEAR), b / (1 - NEAR), p):
+                if tk in FULL_TIERS:
+                    found = []
+                    for tname, td, band in TIER_NEAR:
+                        n = max(1, math.ceil((a / (1 + band) * td) ** (1 / 3) - 1e-9))
+                        while n ** 3 / td <= b / (1 - band):
+                            lvl = n ** 3 / td
+                            if lvl * (1 - band) <= b and lvl * (1 + band) >= a:
+                                found.append((n, td, lvl, tname, band))
+                            n += 1
+                else:
+                    found = [(n, d, lvl, "Primary cube", NEAR) for n, d, lvl in primary_between(a / (1 + NEAR), b / (1 - NEAR), p)]
+                for n, d, lvl, tname, band in found:
                     key = f"{tk}|{n}|{d}"
                     times = sent.get(key, [])
                     if len(times) < MAX_PER_DAY and (not times or time.time() - times[-1] >= COOLDOWN_MIN * 60):
                         sent[key] = times + [time.time()]
-                        hits.append((u[tk][0], u[tk][1], n, d, lvl, p, len(sent[key])))
+                        hits.append((FULL_TIERS.get(tk, u[tk][0]), u[tk][1], n, d, lvl, p, len(sent[key]), tname, band))
         if hits:
             try:
                 if len(hits) <= BUNDLE_OVER:
-                    for sym, name, n, d, lvl, p, k in hits:
+                    for sym, name, n, d, lvl, p, k, tname, band in hits:
                         lab = f"{n}³" + (f"/{d}" if d > 1 else "")
-                        push(f"{sym} near primary cube {lvl:,.2f}" + (f" ({k} of {MAX_PER_DAY} today)" if k > 1 else ""),
-                             f"{name}: price {p:,.2f} is within 0.2% of {lab} = {lvl:,.2f} ({p / lvl - 1:+.2%}) at {now:%H:%M} IST.", "high", "rotating_light")
+                        push(f"{sym} near {tname.lower()} {lvl:,.2f}" + (f" ({k} of {MAX_PER_DAY} today)" if k > 1 else ""),
+                             f"{name}: price {p:,.2f} is within {band:.2%} of {lab} = {lvl:,.2f} ({p / lvl - 1:+.2%}) at {now:%H:%M} IST.",
+                             "high" if tname.startswith("Primary") else "default", "rotating_light" if tname.startswith("Primary") else "large_blue_diamond")
                 else:
-                    lines = [f"{s} {lvl:,.2f} ({n}³{'/' + str(d) if d > 1 else ''}) · now {p:,.2f}" for s, _, n, d, lvl, p, k in hits]
+                    lines = [f"{s} {lvl:,.2f} ({n}³{'/' + str(d) if d > 1 else ''}) · now {p:,.2f}" for s, _, n, d, lvl, p, k, tname, band in hits]
                     push(f"{len(hits)} stocks near primary cubes", "\n".join(lines[:40]) + (f"\n+{len(lines) - 40} more" if len(lines) > 40 else ""),
                          "high", "rotating_light")
                 print(now.strftime("%H:%M"), "alerts", [(h[0], round(h[4], 2)) for h in hits], flush=True)
