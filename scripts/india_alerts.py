@@ -110,20 +110,23 @@ def main():
     tickers = sorted(u)
     print("watching", len(tickers), flush=True)
     end = time.time() + RUN_MIN * 60
+    closed_today = None
     while time.time() < end:
+        if dt.datetime.now(IST).date().isoformat() != today:  # new day: reset per-day state
+            today = dt.datetime.now(IST).date().isoformat()
+            seen, sent = {}, {}
         now = dt.datetime.now(IST)
-        if now.weekday() >= 5 or now.time() > CLOSE:
-            print("market closed", flush=True)
-            break
-        if now.time() < OPEN:
-            time.sleep(30)
+        if now.weekday() >= 5 or now.time() > CLOSE or now.time() < OPEN or closed_today == now.date():
+            # market shut: keep this watcher alive (sleeping) so the chain never depends on GitHub's schedule
+            time.sleep(60)
             continue
         t0 = time.time()
         q = quotes(tickers)
         fresh = sum(1 for v in q.values() if dt.datetime.fromtimestamp(v[3], IST).date() == now.date())
         if fresh < 50 and now.time() > dt.time(9, 40):
             print("no trading today (holiday?)", flush=True)
-            break
+            closed_today = now.date()
+            continue
         hits = []
         for tk, (p, lo, hi, mt, mc) in q.items():
             if dt.datetime.fromtimestamp(mt, IST).date() != now.date():
@@ -176,7 +179,7 @@ def main():
                 print(now.strftime("%H:%M"), "alerts", [(h[0], round(h[4], 2)) for h in hits], flush=True)
             except Exception as e:
                 print("push error", e, flush=True)
-        json.dump({"day": today, "seen": seen, "sent": sent}, open(STATE, "w"))
+        json.dump({"day": today, "seen": seen, "sent": sent}, open(STATE, "w"))  # saved each poll
         print(now.strftime("%H:%M:%S"), "quotes", len(q), "fresh", fresh, "took", round(time.time() - t0, 1), flush=True)
         time.sleep(max(5, POLL_S - (time.time() - t0)))
 
