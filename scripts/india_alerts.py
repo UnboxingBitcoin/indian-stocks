@@ -3,14 +3,14 @@
 Every POLL_S seconds it reads Yahoo quotes (price, day high, day low) for every stock in the nightly
 meta.json (all NSE + BSE-only + indices with a Yahoo ticker) and sends an ntfy alert when the price
 range since the last poll comes within 0.2% of a primary cube line (n³; n³/10 for stocks under Rs 100).
-Each stock-line alerts at most once every COOLDOWN_MIN minutes. Several alerts in one poll are bundled."""
+After alerting, a stock-line stays quiet until price moves 1% away and returns. Stocks >= Rs 2,000 cr and >= Rs 20, plus indices."""
 import datetime as dt, json, math, os, time, urllib.parse, urllib.request, http.cookiejar
 
 TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
 RUN_MIN = int(os.environ.get("RUN_MIN", "330"))
 COOLDOWN_MIN, POLL_S, CHEAP = 10, 60, 100
-MAX_PER_DAY = 3          # each stock-line alerts at most 3 times a day, at least 10 min apart
-MIN_MCAP_CR = 1000       # only stocks worth Rs 1,000 crore or more (indices always included)
+REARM = 0.01             # after alerting, a stock-line stays quiet until price moves 1% away and comes back
+MIN_MCAP_CR = 2000       # only stocks worth Rs 2,000 crore or more (indices always included)
 MIN_PRICE = 20           # skip penny stocks under Rs 20
 NEAR = 0.002             # alert when price comes within 0.2% of a primary cube line
 # Indices that also get secondary (n³/10) and tertiary (n³/100) cube alerts, each with its own band
@@ -126,7 +126,7 @@ def main():
         return
     st = json.load(open(STATE)) if os.path.exists(STATE) else {}
     today = dt.datetime.now(IST).date().isoformat()
-    if st.get("day") != today or any(not isinstance(v, list) for v in st.get("sent", {}).values()):
+    if st.get("day") != today or any(isinstance(v, list) for v in st.get("sent", {}).values()):
         st = {"day": today, "seen": {}, "sent": {}}
     seen, sent = st["seen"], st["sent"]  # seen: ticker -> [price, low, high]
     u = universe()
@@ -184,16 +184,20 @@ def main():
                     found = [(n, d, lvl, "Primary cube", NEAR) for n, d, lvl in primary_between(a / (1 + NEAR), b / (1 - NEAR), p)]
                 for n, d, lvl, tname, band in found:
                     key = f"{tk}|{n}|{d}"
-                    times = sent.get(key, [])
-                    if len(times) < MAX_PER_DAY and (not times or time.time() - times[-1] >= COOLDOWN_MIN * 60):
-                        sent[key] = times + [time.time()]
-                        hits.append((FULL_TIERS.get(tk, u[tk][0]), u[tk][1], n, d, lvl, p, len(sent[key]), tname, band))
+                    if key not in sent:
+                        sent[key] = lvl
+                        hits.append((FULL_TIERS.get(tk, u[tk][0]), u[tk][1], n, d, lvl, p, 1, tname, band))
+            # re-arm lines this stock has moved 1% away from (after this poll's hits, so a fast swing
+            # through a line doesn't alert twice)
+            hit_now = {f"{tk}|{h[2]}|{h[3]}" for h in hits}
+            for key in [k for k, lv in sent.items() if k.startswith(tk + "|") and abs(p / lv - 1) > REARM and k not in hit_now]:
+                del sent[key]
         if hits:
             try:
                 if len(hits) <= BUNDLE_OVER:
                     for sym, name, n, d, lvl, p, k, tname, band in hits:
                         lab = f"{n}³" + (f"/{d}" if d > 1 else "")
-                        push(f"{sym} near {tname.lower()} {lvl:,.2f}" + (f" ({k} of {MAX_PER_DAY} today)" if k > 1 else ""),
+                        push(f"{sym} near {tname.lower()} {lvl:,.2f}",
                              f"{name}: price {p:,.2f} is within {band:.2%} of {lab} = {lvl:,.2f} ({p / lvl - 1:+.2%}) at {now:%H:%M} IST.",
                              "high" if tname.startswith("Primary") else "default", "rotating_light" if tname.startswith("Primary") else "large_blue_diamond")
                 else:
