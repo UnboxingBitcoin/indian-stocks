@@ -26,6 +26,7 @@ jobs:
       - name: Watch
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_MIN: ${{ inputs.run_min || '330' }}
         working-directory: st
         run: python ../code/scripts/india_alerts.py

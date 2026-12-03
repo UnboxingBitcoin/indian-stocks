@@ -492,7 +492,21 @@ def main():
                 idx_rows.append(record("IDX_" + code, code, d, ev_hist) + ["EQW"])
             except Exception as e:
                 log("index record fail", code, e)
-    json.dump({"asof": TODAY.isoformat(), "cols": ["sym", "name", "last", "chg", "winA", "winB", "winScore"], "rows": meta, "idx": idx_rows, "missing": missing_stocks},
+    # market cap (Rs crore) and trailing P/E for every stock
+    try:
+        import yquote
+        tk = {r[0]: (BSE_CODES[r[0]] + ".BO" if r[0] in BSE_CODES else r[0] + ".NS") for r in meta}
+        yq = yquote.quotes(list(tk.values()))
+        for r in meta:
+            q = yq.get(tk[r[0]], {})
+            mc, pe = q.get("marketCap"), q.get("trailingPE")
+            r += [round(mc / 1e7) if mc else None, round(pe, 1) if pe else None]
+        log("mcap/pe for", sum(1 for r in meta if r[7]), "stocks")
+    except Exception as e:
+        log("mcap/pe failed", e)
+        for r in meta:
+            r += [None, None]
+    json.dump({"asof": TODAY.isoformat(), "cols": ["sym", "name", "last", "chg", "winA", "winB", "winScore", "mcapCr", "pe"], "rows": meta, "idx": idx_rows, "missing": missing_stocks},
               open(os.path.join(OUT, "meta.json"), "w"), separators=(",", ":"))
     log("done", len(meta), "stocks; still missing", len(missing_stocks), [m[0] for m in missing_stocks])
     if len(meta) < 200:

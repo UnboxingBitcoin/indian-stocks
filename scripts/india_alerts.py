@@ -27,6 +27,8 @@ SITE = "https://unboxingbitcoin.github.io/indian-stocks/"
 jar = http.cookiejar.CookieJar()
 web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 crumb = None
+LIVE = {}            # ticker -> [price, change, mcap Rs cr, P/E, market time]; published for the web page
+LIVE_EVERY = 180     # seconds between pushes of live.json
 
 
 def fetch(url, timeout=30):
@@ -50,7 +52,7 @@ def quotes(tickers):
     for i in range(0, len(tickers), 150):
         part = tickers[i:i + 150]
         url = ("https://query2.finance.yahoo.com/v7/finance/quote?fields=regularMarketPrice,regularMarketDayHigh,"
-               "regularMarketDayLow,regularMarketTime,marketCap&symbols=" + urllib.parse.quote(",".join(part)) + "&crumb=" + urllib.parse.quote(crumb))
+               "regularMarketDayLow,regularMarketTime,marketCap,trailingPE,regularMarketChangePercent&symbols=" + urllib.parse.quote(",".join(part)) + "&crumb=" + urllib.parse.quote(crumb))
         for attempt in range(2):
             try:
                 res = json.loads(fetch(url))["quoteResponse"]["result"]
@@ -59,6 +61,9 @@ def quotes(tickers):
                     if p and lo and hi:
                         out[q["symbol"]] = (float(p), float(lo), float(hi), int(q.get("regularMarketTime") or 0),
                                             float(q.get("marketCap") or 0))
+                        LIVE[q["symbol"]] = [round(float(p), 2), round((q.get("regularMarketChangePercent") or 0) / 100, 5),
+                                             round((q.get("marketCap") or 0) / 1e7) or None,
+                                             round(q["trailingPE"], 1) if q.get("trailingPE") else None, int(q.get("regularMarketTime") or 0)]
                 break
             except Exception as e:
                 if attempt == 0:
@@ -97,6 +102,24 @@ def push(title, body, prio="default", tags="cube"):
     urllib.request.urlopen(req, timeout=20).read()
 
 
+def publish_live(u):
+    """Push current prices, market cap and P/E for every stock to the 'live' branch (read by the web page)."""
+    import subprocess
+    tok, repo = os.environ.get("GH_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+    if not tok or not repo or not LIVE:
+        return
+    d = "/tmp/live"
+    os.makedirs(d, exist_ok=True)
+    data = {"ts": int(time.time()), "q": {u[tk][0]: v for tk, v in LIVE.items() if tk in u}}
+    json.dump(data, open(os.path.join(d, "live.json"), "w"), separators=(",", ":"))
+    cmd = (f"cd {d} && rm -rf .git && git init -q -b live && git add live.json && "
+           f"git -c user.name=gann-bot -c user.email=gann-bot@users.noreply.github.com commit -qm live && "
+           f"git push -fq https://x-access-token:{tok}@github.com/{repo}.git live")
+    r = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    if r.returncode:
+        print("live push failed", r.stderr[-200:], flush=True)
+
+
 def main():
     if not TOPIC:
         print("NTFY_TOPIC secret not set yet; nothing to do")
@@ -111,6 +134,7 @@ def main():
     print("watching", len(tickers), flush=True)
     end = time.time() + RUN_MIN * 60
     closed_today = None
+    last_live = 0
     while time.time() < end:
         if dt.datetime.now(IST).date().isoformat() != today:  # new day: reset per-day state
             today = dt.datetime.now(IST).date().isoformat()
@@ -180,6 +204,9 @@ def main():
             except Exception as e:
                 print("push error", e, flush=True)
         json.dump({"day": today, "seen": seen, "sent": sent}, open(STATE, "w"))  # saved each poll
+        if time.time() - last_live >= LIVE_EVERY:
+            publish_live(u)
+            last_live = time.time()
         print(now.strftime("%H:%M:%S"), "quotes", len(q), "fresh", fresh, "took", round(time.time() - t0, 1), flush=True)
         time.sleep(max(5, POLL_S - (time.time() - t0)))
 
