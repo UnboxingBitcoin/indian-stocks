@@ -4,7 +4,10 @@
    public candle API (no key, NSE and BSE). Stock list with Upstox keys: the `chart`
    branch, built by scripts/chart_syms.py. */
 (()=>{
-const LIB="vendor/lightweight-charts.standalone.production.js",INDJS="indicators.js?v=1";
+// zoom (pinch and wheel) and price column drag 40% faster than the library's own (user, Dec 13); read by two small patches
+// in the vendored library (time zoom Kd and price-axis drag d_), the same as on Crypto Gann
+self.__lwcZoom=1.4;self.__lwcScale=1.4;
+const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=1";
 const UPX="https://api.upstox.com/v3/historical-candle/";
 const SYMS="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/syms.json";
 const UP="#26a69a",DN="#ef5350",BLUE="#2962ff";
