@@ -7,10 +7,10 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 ## Rules
 
 ### Layout and toolbars
-1. **Timeframes and tools sit at the bottom of the chart**, not above it (raised Dec 13). Row 1: favourite timeframes, the wheel, Cubes. Row 2: chart type, Indicators, Reset, Auto, Log, Invert.
+1. **Timeframes and tools sit at the bottom of the chart**, not above it (raised Dec 13). Since the TradingView-style bar (rule 18) they are one row: the timeframe wheel steps through the starred timeframes, and the full list with stars opens from a tap on the timeframe.
    - Check: nothing wraps or spills past the card edge at 360, 390 and 430 px wide.
-2. **The timeframe strip scrolls sideways on phones and its edges fade**, so a cut-off item reads as "more this way", not as broken.
-3. **Timeframe wheel is centred on phones**, loops (smallest comes after biggest and back), and sits at the left of the bar on desktop.
+2. (Replaced by rule 18: there is no separate timeframe strip any more.)
+3. **The wheels loop** (smallest comes after biggest and back).
 4. **Every tap target is at least 26 px**, 36 px or more for anything used often.
 
 ### Chart view
