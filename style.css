@@ -192,13 +192,13 @@ body.chart-full nav{display:none}
 .cg-legend .lg-b:hover{background:var(--tv-hov);color:var(--ink)}
 .cg-legend .inv{color:var(--tv);font-weight:700}
 .cg-plg{top:0;right:76px}
-.cg-sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,Ubuntu,sans-serif;
+.cg-sheet{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100%);z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,Ubuntu,sans-serif;
   --tv:#2962ff;--tv-bg:rgba(41,98,255,.12);--tv-hov:rgba(0,0,0,.05);--tv-line:rgba(0,0,0,.1)}
 html[data-theme=night] .cg-sheet,html[data-theme=noir] .cg-sheet{--tv:#6e95ff;--tv-bg:rgba(110,149,255,.18);--tv-hov:rgba(255,255,255,.07);--tv-line:rgba(255,255,255,.13)}
 html[data-theme=mono] .cg-sheet{--tv:#000}html[data-theme=noir] .cg-sheet{--tv:#fff}
-.cg-sh{background:var(--card);color:var(--ink);width:100%;max-width:440px;max-height:82svh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.25);padding-bottom:env(safe-area-inset-bottom)}
+.cg-sh{background:var(--card);color:var(--ink);width:100%;max-width:440px;max-height:min(82svh,calc(var(--vvh,100svh) - 10px));border-radius:16px 16px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.25);padding-bottom:env(safe-area-inset-bottom)}
 .cg-sh.wide{max-width:560px}
-@media (min-width:700px){.cg-sheet{align-items:center}.cg-sh{border-radius:14px;max-height:80svh}}
+@media (min-width:700px){.cg-sheet{align-items:center}.cg-sh{border-radius:14px;max-height:min(80svh,calc(var(--vvh,100svh) - 20px))}}
 .cg-sh-h{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 8px 16px;border-bottom:1px solid var(--tv-line)}
 .cg-sh-h b{font-size:16px}
 .cg-sh-b{overflow:auto;padding:8px 12px 14px;-webkit-overflow-scrolling:touch}
@@ -308,3 +308,70 @@ button.cg-sym:hover{background:var(--tv-hov)}
 .sy-s{font-weight:700;font-size:14.5px;white-space:nowrap}
 .sy-n{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sy-x{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--muted);border:1px solid var(--tv-line);border-radius:5px;padding:2px 5px;white-space:nowrap}
+
+/* big rolling timeframe list over the chart while the wheel moves */
+.cg-whov{position:absolute;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .25s ease;background:color-mix(in srgb,var(--card) 55%,transparent);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.cg-whov.on{opacity:1;transition:opacity .12s ease}
+.cg-whov .whov-band{position:absolute;left:50%;top:50%;width:120px;height:45px;margin:-22.5px 0 0 -60px;border-radius:14px;background:var(--tv-bg);box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.cg-whov .whov-in{position:absolute;left:0;right:0;top:50%;height:0}
+.cg-whov .whov-r{position:absolute;left:0;right:0;top:-21px;height:42px;line-height:42px;text-align:center;font-size:24px;font-weight:700;color:var(--muted);letter-spacing:.5px}
+.cg-whov .whov-r.on{color:var(--tv);font-size:32px}
+/* a toast must not cover a sheet's rows: while a sheet is open it shows at the top */
+body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))}
+/* the timeframe strip scrolls sideways: fade its edges so a cut-off item reads as "more this way" */
+@media (max-width:899px){.cg-bar1 .cg-tf{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14px);mask-image:linear-gradient(90deg,transparent 0,#000 14px)}}
+/* bigger tap targets (audit Dec 13): nothing used often under about 28 px */
+.cg-tf button{min-width:28px;min-height:30px;justify-content:center}
+.cg-tf .tf-more{min-width:26px}
+.cg-scale .cg-rs{min-width:30px;min-height:30px;justify-content:center}
+.cg-legend .lg-b{width:28px;height:26px}
+@media (max-width:370px){.cg-scale .cg-rs{min-width:26px}.cg-type{max-width:100px}}
+
+/* India chart: stock row at the bottom (Search, watchlists, stock wheel, star) */
+.cg-sym{text-align:left;padding:4px 8px 4px 0;flex:1 1 auto;max-width:60%;min-width:0}
+.cg-left{display:flex;align-items:center;gap:4px;flex:none;min-width:0}
+.cg-wlb .lbl{max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.cg-find svg,.cg-wlb svg{width:16px;height:16px;flex:none}
+.cg-star{font-size:19px;min-width:34px;min-height:30px;justify-content:center;color:var(--muted)}
+.cg-star.on{color:#f5a623}
+.cg-swheel{width:96px}
+.cg-swheel .wh-r{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.cg-swheel.away .wh-r.on{color:var(--muted)}
+.cg-swheel.none .wh-r.on{font-size:18px;color:var(--tv);cursor:pointer}
+@media (max-width:899px){.cg-bar0 .cg-left{flex:1 1 0}.cg-bar0 .cg-right{flex:1 1 0;min-width:0}.cg-bar0 .cg-wheel{margin:0 4px}.cg-bar0 #cg-star{margin-left:auto}}
+@media (max-width:520px){.cg-find .lbl{display:none}.cg-find{padding:5px 6px}.cg-wlb{gap:3px;padding:5px 4px}}
+@media (max-width:370px){.cg-swheel{width:82px}}
+.cg-bar0 .cg-left{overflow:hidden}.cg-wlb{min-width:0;flex:0 1 auto}.cg-wlb .lbl{min-width:0;flex:0 1 auto}.cg-wlb .cg-n{flex:none}
+@media (min-width:900px){.cg-tools{flex-wrap:wrap}.cg-tools .cg-bar0{display:flex;order:-1;width:100%;flex:0 0 100%;border-top:0;padding:0 0 5px;margin-bottom:0;border-bottom:1px solid var(--tv-line)}
+  .cg-bar0 .cg-right{display:flex;flex:none}.cg-bar0 .cg-wheel{height:34px}}
+/* the big rolling list for stock names */
+.cg-whov.wide .whov-band{width:min(260px,80%);margin-left:max(-130px,-40%)}
+/* search sheet: the search box at the bottom, a star on every row */
+.cg-pick.sy .sy-f{position:sticky;bottom:-14px;background:var(--card);padding:6px 0 4px;margin-bottom:-6px;display:flex;align-items:center;gap:6px;border-top:1px solid var(--tv-line)}
+.cg-pick.sy .sy-f svg{width:18px;height:18px;color:var(--muted);flex:none;margin-left:4px}
+.cg-pick.sy .sy-f .pk-q{margin:0;font-size:16px}
+.sy-r{display:flex;align-items:center;gap:0;padding:0;border-radius:8px}
+.sy-r .sy-go,.wl-r .wl-go{flex:1;min-width:0;display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:10px;padding:10px 6px;text-align:left;color:var(--ink);border-radius:8px}
+.sy-r .sy-go:hover,.wl-r .wl-go:hover{background:var(--tv-hov)}
+.sy-add{flex:none;width:40px;height:40px;font-size:19px;color:var(--muted)}.sy-add.on{color:#f5a623}
+/* watchlist sheet */
+.wl-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 8px}.wl-tabs::-webkit-scrollbar{display:none}
+.wl-t{flex:none;font-size:13.5px;font-weight:600;padding:7px 11px;border-radius:16px;border:1px solid var(--tv-line);color:var(--ink);white-space:nowrap}
+.wl-t span{color:var(--muted);font-weight:500;margin-left:3px}
+.wl-t.on{background:var(--tv);border-color:var(--tv);color:var(--card)}.wl-t.on span{color:inherit;opacity:.8}
+.wl-t.wl-new{color:var(--tv);border-style:dashed}
+.wl-hd{display:flex;gap:8px;align-items:center;margin:2px 0 6px}
+.wl-name{flex:1;min-width:0;font-size:16px;font-weight:700;padding:8px 10px;border:1px solid var(--tv-line);border-radius:8px;background:transparent;color:var(--ink);font-family:inherit}
+.wl-del{flex:none;font-size:13px;font-weight:600;color:#ef5350;padding:8px 8px;border-radius:8px}
+.wl-r{display:flex;align-items:center;border-bottom:1px solid var(--tv-line)}
+.wl-r.on .sy-s{color:var(--tv)}
+.wl-up,.wl-x{flex:none;width:36px;height:40px;font-size:15px;color:var(--muted)}.wl-up:disabled{opacity:.25}
+.wl-ft{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.wl-add,.wl-cur{font-size:14px;font-weight:700;padding:9px 14px;border-radius:8px}
+.wl-add{background:var(--tv);color:var(--card)}
+.wl-cur{border:1px solid var(--tv-line);color:var(--ink)}.wl-cur:disabled{color:var(--muted);opacity:.8}
+.wl-tip{padding:10px 4px 2px}
+/* the stock row takes one more line under the chart on wide screens: keep the tools above the floating menu */
+@media (min-width:900px){#cg-chart{height:calc(clamp(400px,calc(100svh - 336px),860px) + var(--cgx,0px))}}
+@media (max-width:699px){#cg-chart{height:calc(clamp(300px,calc(100svh - 392px),900px) + var(--cgx,0px))}}
+@media (min-width:700px) and (max-width:899px){#cg-chart{height:calc(clamp(400px,calc(100svh - 374px),900px) + var(--cgx,0px))}}

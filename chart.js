@@ -23,11 +23,15 @@ const FAV0=["5m","15m","1h","1d","1w","1M"];
 const TYPES=[["candles","Candles"],["hollow","Hollow candles"],["bars","Bars"],["ha","Heikin Ashi"],["line","Line"],["area","Area"]];
 const MAX_BARS=20000;
 
-const S={tf:"1d",type:"candles",log:false,inv:false,inds:null,gannP:null,sym:null,recent:[]};
+const S={tf:"1d",type:"candles",log:false,inv:false,inds:null,gannP:null,sym:null,recent:[],wls:null,wlc:0};
 let saved={};try{saved=JSON.parse(localStorage.getItem("ig-chart")||"{}")}catch(e){}
 Object.assign(S,saved);
 if(!S.sym||!S.sym.key)S.sym={...DEF_SYM};
 if(!Array.isArray(S.recent))S.recent=[];
+// watchlists: [{n:name,s:[{sym,name,key,ex}]}], wlc = the selected one
+if(!Array.isArray(S.wls)||!S.wls.length)S.wls=[{n:"Watchlist 1",s:[]}];
+S.wls.forEach(w=>{if(!Array.isArray(w.s))w.s=[];w.n=String(w.n||"Watchlist")});
+if(!(S.wlc>=0&&S.wlc<S.wls.length))S.wlc=0;
 if(!Array.isArray(S.inds))S.inds=[{u:1,id:"vol"},{u:2,id:"gann"}];
 const save=()=>{try{localStorage.setItem("ig-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}};
 
@@ -118,24 +122,63 @@ function loadSyms(){if(SY.rows)return Promise.resolve(SY.rows);
   return SY.p||(SY.p=getJSON(SYMS+"?d="+istDate(Date.now())).then(j=>{SY.rows=j.rows.map(r=>({sym:r[0],name:r[1],key:r[2],ex:r[3]}));return SY.rows}).catch(e=>{SY.p=null;throw e}))}
 const exLab=x=>x.ex==="I"?(x.key.startsWith("BSE")?"BSE index":"NSE index"):x.ex==="B"?"BSE":"NSE";
 function findSym(s){if(!SY.rows||!s)return null;const u=String(s).trim().toUpperCase();
-  return SY.rows.find(x=>x.ex!=="I"&&x.sym===u)||SY.rows.find(x=>x.ex==="I"&&(x.sym===u||x.name.toUpperCase()===u))||null}
+  return SY.rows.find(x=>x.ex!=="I"&&x.sym===u)||SY.rows.find(x=>x.ex==="I"&&(x.sym===u||x.name.toUpperCase()===u||x.sym==="BSE "+u))||null}
 function search(qq){const L=SY.rows||[],u=qq.trim().toUpperCase();if(!u)return[];
   const a=[],b=[],c=[];for(const x of L){if(x.sym===u)a.push(x);else if(x.sym.startsWith(u))b.push(x);else if(x.name.toUpperCase().includes(u)||x.sym.includes(u))c.push(x)}
   b.sort((x,y)=>x.sym.length-y.sym.length);return a.concat(b,c).slice(0,60)}
-function symRow(x){return`<button class="sy-r" data-key="${esc(x.key)}"><span class="sy-s">${esc(x.sym)}</span><span class="sy-n">${esc(x.name)}</span><span class="sy-x">${exLab(x)}</span></button>`}
-function openSearch(pre){
-  const body=h2el(`<div class="cg-pick sy"><input class="pk-q" type="search" placeholder="Search any NSE or BSE stock or index" autocomplete="off" autocapitalize="characters" spellcheck="false"><div class="sy-l"></div></div>`);
-  sheet("Symbol search",body);const inp=body.querySelector("input"),list=body.querySelector(".sy-l");
-  const pop=["NIFTY 50","NIFTY BANK","SENSEX","RELIANCE","HDFCBANK","TCS","INFY","SBIN"];
+const wl=()=>S.wls[S.wlc];
+const inWl=k=>wl().s.some(x=>x.key===k);
+function wlToggle(x,on){const L=wl().s,i=L.findIndex(z=>z.key===x.key);if(on==null)on=i<0;
+  if(on&&i<0)L.push({sym:x.sym,name:x.name,key:x.key,ex:x.ex});else if(!on&&i>=0)L.splice(i,1);save();stockBar();return on}
+function symRow(x){const on=inWl(x.key);return`<div class="sy-r" data-key="${esc(x.key)}"><button class="sy-go"><span class="sy-s">${esc(x.sym)}</span><span class="sy-n">${esc(x.name)}</span><span class="sy-x">${exLab(x)}</span></button><button class="sy-add${on?" on":""}" aria-label="${on?"Remove from":"Add to"} ${esc(wl().n)}" title="${on?"Remove from":"Add to"} ${esc(wl().n)}">${on?"★":"☆"}</button></div>`}
+function openSearch(pre,adding){
+  // the search box sits at the bottom of the sheet, just above the keyboard; ☆ on a row adds it to the selected watchlist
+  const body=h2el(`<div class="cg-pick sy"><div class="sy-l"></div><div class="sy-f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="pk-q" type="search" placeholder="Search any NSE or BSE stock or index" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search"></div></div>`);
+  sheet(adding?`Add to ${wl().n}`:"Symbol search",body);const inp=body.querySelector("input"),list=body.querySelector(".sy-l");
+  const pop=["NIFTY 50","NIFTY BANK","BSE SENSEX","RELIANCE","HDFCBANK","TCS","INFY","SBIN"];
   const draw=()=>{const v=inp.value;if(!SY.rows){list.innerHTML=`<div class="pk-e">${SY.err?"The stock list didn't load. Close this and try again.":"Loading the stock list…"}</div>`;return}
     if(!v.trim()){const rec=S.recent.filter(r=>r&&r.key),pp=pop.map(findSym).filter(x=>x&&!rec.some(r=>r.key===x.key));
-      list.innerHTML=(rec.length?`<div class="pk-g">Recent</div>`+rec.map(symRow).join(""):"")+`<div class="pk-g">Popular</div>`+pp.map(symRow).join("")+`<div class="pk-e">${SY.rows.filter(x=>x.ex!=="I").length.toLocaleString("en-IN")} stocks and ${SY.rows.filter(x=>x.ex==="I").length} indices</div>`;return}
+      list.innerHTML=(rec.length?`<div class="pk-g">Recent</div>`+rec.map(symRow).join(""):"")+`<div class="pk-g">Popular</div>`+pp.map(symRow).join("")+`<div class="pk-e">${SY.rows.filter(x=>x.ex!=="I").length.toLocaleString("en-IN")} stocks and ${SY.rows.filter(x=>x.ex==="I").length} indices · ☆ adds to ${esc(wl().n)}</div>`;return}
     const r=search(v);list.innerHTML=r.map(symRow).join("")||`<div class="pk-e">No match for “${esc(v.trim())}”.</div>`};
   if(typeof pre==="string")inp.value=pre.replace(/^IDX_/,"");inp.oninput=draw;draw();if(!SY.rows)loadSyms().then(draw).catch(()=>{SY.err=1;draw()});
-  list.onclick=e=>{const b=e.target.closest("[data-key]");if(!b)return;const x=(SY.rows||[]).find(r=>r.key===b.dataset.key)||S.recent.find(r=>r.key===b.dataset.key);if(x){closeSheet();setSym(x)}};
-  inp.onkeydown=e=>{if(e.key==="Enter"){const r=search(inp.value);if(r.length){closeSheet();setSym(r[0])}}};
+  const find=k=>(SY.rows||[]).find(r=>r.key===k)||S.recent.find(r=>r.key===k);
+  list.onclick=e=>{const r=e.target.closest(".sy-r");if(!r)return;const x=find(r.dataset.key);if(!x)return;
+    if(adding||e.target.closest(".sy-add")){const on=wlToggle(x);const b=r.querySelector(".sy-add");b.classList.toggle("on",on);b.textContent=on?"★":"☆";
+      b.setAttribute("aria-label",`${on?"Remove from":"Add to"} ${wl().n}`);toast(on?`Added ${x.sym} to ${wl().n}`:`Removed ${x.sym} from ${wl().n}`);return}
+    closeSheet();setSym(x)};
+  inp.onkeydown=e=>{if(e.key==="Enter"){const r=search(inp.value);if(!r.length)return;if(adding){wlToggle(r[0],true);toast(`Added ${r[0].sym} to ${wl().n}`);inp.value="";draw()}else{closeSheet();setSym(r[0])}}};
   setTimeout(()=>inp.focus(),60)}
-function symHead(){const b=q("#cg-symb");if(!b)return;b.innerHTML=`<b>${esc(S.sym.sym)} <i>▾</i></b><span>${esc(S.sym.name)} · ${exLab(S.sym)}</span>`}
+/* ---------- watchlists ---------- */
+function stockBar(){const st=q("#cg-star");if(!st)return;const on=inWl(S.sym.key);
+  st.classList.toggle("on",on);st.textContent=on?"★":"☆";st.setAttribute("aria-label",`${on?"Remove":"Add"} ${S.sym.sym} ${on?"from":"to"} ${wl().n}`);st.title=st.getAttribute("aria-label");
+  const b=q("#cg-wlb");if(b)b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span class="lbl">${esc(wl().n)}</span><span class="cg-n">${wl().s.length||""}</span>`;
+  SW.sync()}
+function openWatch(){
+  const body=h2el(`<div class="cg-pick wl"><div class="wl-tabs"></div><div class="wl-hd"><input class="wl-name" maxlength="30" aria-label="Watchlist name" enterkeyhint="done"><button class="wl-del">Delete list</button></div><div class="wl-l"></div><div class="wl-ft"><button class="wl-add">＋ Add stocks</button><button class="wl-cur"></button></div><div class="pk-e wl-tip">Swipe the wheel next to Search to step through the selected list.</div></div>`);
+  sheet("Watchlists",body,true);
+  const tabs=body.querySelector(".wl-tabs"),nm=body.querySelector(".wl-name"),del=body.querySelector(".wl-del"),list=body.querySelector(".wl-l"),cur=body.querySelector(".wl-cur");
+  const draw=()=>{const W=wl();
+    tabs.innerHTML=S.wls.map((w,i)=>`<button class="wl-t${i===S.wlc?" on":""}" data-i="${i}">${esc(w.n)} <span>${w.s.length}</span></button>`).join("")+`<button class="wl-t wl-new">＋ New list</button>`;
+    if(document.activeElement!==nm)nm.value=W.n;del.textContent="Delete list";del._arm=0;
+    list.innerHTML=W.s.length?W.s.map((x,i)=>`<div class="wl-r${x.key===S.sym.key?" on":""}" data-i="${i}"><button class="wl-go"><span class="sy-s">${esc(x.sym)}</span><span class="sy-n">${esc(x.name)}</span><span class="sy-x">${exLab(x)}</span></button><button class="wl-up" aria-label="Move ${esc(x.sym)} up" ${i?"":"disabled"}>↑</button><button class="wl-x" aria-label="Remove ${esc(x.sym)}">✕</button></div>`).join("")
+      :`<div class="pk-e">This list is empty. Add stocks with the button below, or with ☆ next to any stock in the search.</div>`;
+    const on=inWl(S.sym.key);cur.textContent=on?`★ ${S.sym.sym} is in this list`:`☆ Add ${S.sym.sym}`;cur.disabled=on;
+    const t=tabs.querySelector(".on");if(t)t.scrollIntoView({block:"nearest",inline:"nearest"})};
+  tabs.onclick=e=>{const b=e.target.closest(".wl-t");if(!b)return;
+    if(b.classList.contains("wl-new")){S.wls.push({n:`Watchlist ${S.wls.length+1}`,s:[]});S.wlc=S.wls.length-1;save();stockBar();draw();nm.focus();nm.select();return}
+    S.wlc=+b.dataset.i;save();stockBar();draw()};
+  nm.onchange=nm.onblur=()=>{const v=nm.value.trim().slice(0,30);if(v&&v!==wl().n){wl().n=v;save();stockBar()}draw()};
+  nm.onkeydown=e=>{if(e.key==="Enter")nm.blur()};
+  del.onclick=()=>{if(!del._arm){del._arm=1;del.textContent="Tap again to delete";setTimeout(()=>{if(del._arm){del._arm=0;del.textContent="Delete list"}},3000);return}
+    S.wls.splice(S.wlc,1);if(!S.wls.length)S.wls=[{n:"Watchlist 1",s:[]}];S.wlc=Math.min(S.wlc,S.wls.length-1);save();stockBar();draw()};
+  list.onclick=e=>{const r=e.target.closest(".wl-r");if(!r)return;const i=+r.dataset.i,L=wl().s;
+    if(e.target.closest(".wl-x")){L.splice(i,1);save();stockBar();draw();return}
+    if(e.target.closest(".wl-up")){if(i>0){[L[i-1],L[i]]=[L[i],L[i-1]];save();stockBar();draw()}return}
+    closeSheet();setSym(L[i])};
+  body.querySelector(".wl-add").onclick=()=>openSearch("",1);
+  cur.onclick=()=>{wlToggle(S.sym,true);draw()};
+  draw()}
+function symHead(){const b=q("#cg-symb");if(!b)return;b.innerHTML=`<b>${esc(S.sym.sym)}</b><span>${esc(S.sym.name)} · ${exLab(S.sym)}</span>`;stockBar()}
 function setSym(x){if(!x||!x.key)return;const same=S.sym.key===x.key;S.sym={sym:x.sym,name:x.name,key:x.key,ex:x.ex};
   S.recent=[S.sym].concat(S.recent.filter(r=>r&&r.key!==x.key)).slice(0,8);save();symHead();if(same&&CH.bars.length)return;
   loadDraw();CH.day=null;if(CH.chart){CH.keep=null;CH.chart.priceScale("right",0).applyOptions({autoScale:true});reload()}}
@@ -376,7 +419,13 @@ function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x
 function sheet(title,body,wide){closeSheet();const w=document.createElement("div");w.className="cg-sheet";
   w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
   w.querySelector(".cg-sh-b").append(...[body].flat());w.onclick=e=>{if(e.target===w||e.target.closest(".cg-x"))closeSheet()};
-  document.body.appendChild(w);document.body.classList.add("cg-sheet-on");return w}
+  document.body.appendChild(w);document.body.classList.add("cg-sheet-on");vvFit();return w}
+// keep sheets inside the part of the screen the on-screen keyboard leaves free
+function vvFit(){const w=q(".cg-sheet"),v=window.visualViewport;if(!w)return;
+  if(!v){w.style.removeProperty("--vvh");w.style.removeProperty("--vvt");return}
+  w.style.setProperty("--vvt",Math.max(0,v.offsetTop)+"px");w.style.setProperty("--vvh",v.height+"px");
+  const a=document.activeElement;if(a&&w.contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&v.height<innerHeight*.85)requestAnimationFrame(()=>a.scrollIntoView({block:"nearest"}))}
+if(window.visualViewport){visualViewport.addEventListener("resize",vvFit);visualViewport.addEventListener("scroll",vvFit)}
 function closeSheet(){const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on")}
 const h2el=html=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstElementChild};
 const GROUPS=[["gann","Gann"],["over","On the price"],["pane","In their own panel"]];
@@ -462,28 +511,45 @@ function syncAuto(){if(!CH.chart)return;
   if(CH.main&&CH.bars.length){const h=CH.chart.paneSize(0).height,p=CH.main.coordinateToPrice(h/2);// safety net: never leave the candles off the scale
     if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale;q("#cg-auto").classList.toggle("on",!!a)}
 // timeframe wheel: swipe up or down (or use the mouse wheel / arrow keys) to step through the starred timeframes, like TradingView's phone app
-const WH={list:[],i:0,off:0,row:16};
-const whMod=n=>{const L=WH.list.length;return L?((n%L)+L)%L:0};
-function buzz(){// a light tick on each step: vibration on Android, the switch trick on iPhone (iOS 18+)
-  try{if(navigator.vibrate){navigator.vibrate(8);return}const l=q(".wh-hap");if(l)l.click()}catch(e){}}
-function wheel(shown){const w=q("#cg-wheel");if(!w)return;WH.list=shown.map(t=>t.k);WH.i=Math.max(0,WH.list.indexOf(S.tf));WH.off=0;whDraw();
-  if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
-  // the list loops: past the longest timeframe comes the shortest, and the other way round
-  const step=d=>{if(WH.list.length<2)return false;WH.i=whMod(WH.i+d);WH.off=0;whDraw();buzz();return true};
-  const commit=()=>{const k=WH.list[WH.i];if(k&&k!==S.tf)setTf(k)};
-  w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;i0=WH.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag")});
-  w.addEventListener("pointermove",e=>{if(y0==null||WH.list.length<2)return;const dy=e.clientY-y0;if(Math.abs(dy)>3)moved=1;
-    // finger up = the next (longer) timeframe slides into the middle
-    const d=-Math.round(dy/WH.row),n=whMod(i0+d);if(d!==w._d){w._d=d;buzz()}WH.i=n;WH.off=Math.max(-WH.row,Math.min(WH.row,dy+d*WH.row));whDraw()});
-  const end=e=>{if(y0==null)return;w.classList.remove("drag");
-    if(!moved){const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1)}
-    y0=null;WH.off=0;whDraw();commit()};
-  w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
-  w.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)<2)return;const now=Date.now();if(now-(w._wt||0)<120)return;w._wt=now;
-    if(step(e.deltaY>0?1:-1)){clearTimeout(t);t=setTimeout(commit,260)}},{passive:false});
-  w.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(step(e.key==="ArrowDown"?1:-1)){clearTimeout(t);t=setTimeout(commit,260)}}})}
-function whDraw(){const w=q("#cg-wheel");if(!w)return;const L=WH.list,lab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
-  w.querySelector(".wh-in").innerHTML=[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[whMod(WH.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*WH.row+WH.off}px)">${k?esc(lab(k)):""}</div>`}).join("")}
+// wheels: swipe up or down (or use the mouse wheel / arrow keys) to step through a list, like TradingView's phone app.
+// TW steps through the starred timeframes, SW through the stocks of the selected watchlist. Both loop.
+function buzz(){// a light tick on each step: vibration on Android; on iPhone (iOS 18+) Safari ticks when a switch control is toggled, so we toggle a hidden one
+  try{if(navigator.vibrate&&navigator.vibrate(8))return;const l=q(".wh-hap");if(l)l.click()}catch(e){}}
+let OV=null;// the wheel whose big rolling list is over the chart
+function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k), empty() when the list is empty
+  const W={list:[],i:0,off:0,row:16,o};
+  const mod=n=>{const L=W.list.length;return L?((n%L)+L)%L:0};
+  W.draw=()=>{const w=q(sel);if(!w)return;const L=W.list,has=L.includes(o.cur());w.classList.toggle("away",!has&&L.length>0);w.classList.toggle("none",!L.length);
+    w.querySelector(".wh-in").innerHTML=!L.length?`<div class="wh-r on">${esc(o.blank||"")}</div>`:[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[mod(W.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*W.row+W.off}px)">${k?esc(o.lab(k)):""}</div>`}).join("");
+    // the same list, large, over the middle of the chart while you swipe
+    const v=q("#cg-whov");if(OV===W&&v&&v.classList.contains("on")){const R=42,f=R/W.row;
+      v.querySelector(".whov-in").innerHTML=[-3,-2,-1,0,1,2,3].map(d=>{const k=L.length<2&&d?null:L[mod(W.i+d)];const y=d*R+W.off*f,a=Math.max(0,1-Math.abs(y)/(R*3.2)),sc=1-Math.min(1,Math.abs(y)/R)*.38;
+        return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(o.lab(k)):""}</div>`}).join("")}};
+  W.show=on=>{if(!W.list.length)return;let v=q("#cg-whov");const plot=q(".cg-plot");if(!plot)return;
+    if(!v){v=document.createElement("div");v.id="cg-whov";v.className="cg-whov";v.setAttribute("aria-hidden","true");v.innerHTML='<div class="whov-band"></div><div class="whov-in"></div>';plot.appendChild(v)}
+    v.classList.toggle("wide",!!o.wide);clearTimeout(v._t);if(on){OV=W;v.classList.add("on");W.draw()}else v._t=setTimeout(()=>v.classList.remove("on"),450)};
+  W.sync=()=>{const w=q(sel);if(!w)return;W.list=o.keys();W.i=Math.max(0,W.list.indexOf(o.cur()));W.off=0;W.draw();
+    if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
+    const step=(d,pop)=>{if(W.list.length<2)return false;if(pop)W.show(1);W.i=mod(W.i+d);W.off=0;W.draw();buzz();if(pop)W.show(0);return true};
+    const commit=()=>{const k=W.list[W.i];if(k&&k!==o.cur())o.set(k)};
+    w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag");W.show(1)});
+    w.addEventListener("pointermove",e=>{if(y0==null||W.list.length<2)return;const dy=e.clientY-y0;if(Math.abs(dy)>3)moved=1;
+      // finger up = the next item slides into the middle
+      const d=-Math.round(dy/W.row),n=mod(i0+d);if(d!==w._d){w._d=d;buzz()}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,dy+d*W.row));W.draw()});
+    const end=e=>{if(y0==null)return;w.classList.remove("drag");
+      if(!moved){if(!W.list.length){y0=null;if(o.empty)o.empty();return}
+        const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1);else if(o.tap)o.tap()}
+      y0=null;W.off=0;W.draw();W.show(0);if(moved&&W.list[W.i]!==o.cur())buzz(1);commit()};
+    w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
+    w.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)<2)return;const now=Date.now();if(now-(w._wt||0)<120)return;w._wt=now;
+      if(step(e.deltaY>0?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}},{passive:false});
+    w.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(step(e.key==="ArrowDown"?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}}
+      else if((e.key==="Enter"||e.key===" ")&&!W.list.length&&o.empty){e.preventDefault();o.empty()}})};
+  return W}
+const TW=mkWheel("#cg-wheel",{keys:()=>allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf).map(t=>t.k),
+  lab:k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""},cur:()=>S.tf,set:k=>setTf(k)});
+const SW=mkWheel("#cg-swheel",{keys:()=>wl().s.map(x=>x.key),lab:k=>{const x=wl().s.find(z=>z.key===k);return x?x.sym:""},
+  cur:()=>S.sym.key,set:k=>{const x=wl().s.find(z=>z.key===k);if(x)setSym(x)},empty:()=>openWatch(),blank:"＋",wide:1});
 function toolbar(){
   // the bar shows your starred intervals (and the one in use); the ▾ button lists them all
   const shown=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);
@@ -491,7 +557,7 @@ function toolbar(){
     +`<button class="tf-more" id="cg-tfm" aria-label="All intervals" title="All intervals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
   q("#cg-tf").querySelectorAll("button[data-k]").forEach(b=>b.onclick=()=>setTf(b.dataset.k));
   q("#cg-tfm").onclick=openIntervals;
-  wheel(shown);
+  TW.sync();
   {const w=q("#cg-tf"),on=w.querySelector("button.on");if(on&&w.scrollWidth>w.clientWidth){const r=on.offsetLeft+on.offsetWidth+30-w.clientWidth;if(r>w.scrollLeft||on.offsetLeft<w.scrollLeft)w.scrollLeft=Math.max(0,r)}}
   const ty=q("#cg-type");ty.innerHTML=TYPES.map(([k,n])=>`<option value="${k}" ${k===S.type?"selected":""}>${n}</option>`).join("");
   ty.onchange=()=>{const v=snapView();S.type=ty.value;save();mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))};
@@ -697,7 +763,9 @@ function create(){
   new ResizeObserver(()=>requestAnimationFrame(()=>{if(Date.now()-(CH.fitAt||0)<1500)fitPanes();legend()})).observe(el);
   q("#cg-latest").onclick=()=>CH.chart.timeScale().scrollToRealTime();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
-  q("#cg-symb").onclick=()=>openSearch();symHead();loadSyms().catch(()=>{});
+  q("#cg-find").onclick=()=>openSearch();q("#cg-wlb").onclick=openWatch;
+  q("#cg-star").onclick=()=>{const on=wlToggle(S.sym);toast(on?`Added ${S.sym.sym} to ${wl().n}`:`Removed ${S.sym.sym} from ${wl().n}`)};
+  symHead();loadSyms().catch(()=>{});
   toolbar();initDraw()}
 function status(t){const s=q("#cg-status");if(!s)return;s.textContent=t||"";s.style.display=t?"flex":"none"}
 async function reload(){

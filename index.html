@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>India Gann Screener</title>
 <link rel="icon" id="fav" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Gann India">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div class="wrap">
@@ -36,7 +36,7 @@
   <section class="view" id="v-chart">
     <div class="cg-card" id="cg-card">
       <div class="cg-top">
-        <button class="cg-sym" id="cg-symb" aria-label="Change stock"><b>NIFTY 50 <i>▾</i></b><span>Nifty 50 · NSE index</span></button>
+        <div class="cg-sym" id="cg-symb"><b>NIFTY 50</b><span>Nifty 50 · NSE index</span></div>
         <div class="cg-px" id="cg-px"></div>
         <span class="cg-live" id="cg-live" title="Live"></span>
         <button class="cg-ib" id="cg-draw" aria-label="Drawing tools" title="Drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/></svg></button>
@@ -52,6 +52,11 @@
         <button class="cg-latest" id="cg-latest" aria-label="Go to latest bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
       </div>
       <div class="cg-tools">
+        <div class="cg-bar cg-bar0">
+          <div class="cg-left"><button class="cg-tg cg-find" id="cg-find" aria-label="Search stocks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="lbl">Search</span></button><button class="cg-tg cg-wlb" id="cg-wlb" aria-label="Watchlists"></button></div>
+          <div class="cg-wheel cg-swheel" id="cg-swheel" role="listbox" aria-label="Swipe up or down to step through the watchlist" tabindex="0"><div class="wh-in"></div></div>
+          <div class="cg-right"><button class="cg-tg cg-star" id="cg-star" aria-label="Add to watchlist">☆</button></div>
+        </div>
         <div class="cg-bar cg-bar1">
           <div class="cg-tf" id="cg-tf"></div>
           <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Swipe up or down to change timeframe" tabindex="0"><div class="wh-in"></div><label class="wh-hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label></div>
@@ -65,7 +70,7 @@
         </div>
       </div>
     </div>
-    <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; Auto puts it back, and Reset puts the whole chart back. Tap the stock name to search any NSE or BSE stock or index. The pencil opens drawing tools: tap a tool, then tap the chart; drawings are kept for each stock. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
+    <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; Auto puts it back, and Reset puts the whole chart back. Search (bottom left) finds any NSE or BSE stock or index; ☆ adds it to the selected watchlist, and the wheel next to Search steps through that list. The pencil opens drawing tools: tap a tool, then tap the chart; drawings are kept for each stock. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
   </section>
   <section class="view" id="v-scan">
     <div class="section">
@@ -419,6 +424,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 Promise.all([load(),loadLive()]).then(loadNightly);setInterval(()=>{if(!document.hidden)loadLive()},3*60*1000);setInterval(()=>{if(!document.hidden)load()},5*60*1000);
 </script>
-<script src="chart.js?v=1"></script>
+<script src="chart.js?v=2"></script>
 </body>
 </html>
