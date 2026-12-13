@@ -281,7 +281,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
   clearInds();CH.lock=[];let pane=0;const B=CH.bars.length?bArr():null;
   for(const inst of S.inds){const d=DEF(inst.id);if(!d||inst.hide)continue;
     if(d.id==="vol"){const s=CH.chart.addSeries(L.HistogramSeries,{priceScaleId:"vol",priceFormat:{type:"custom",minMove:.01,formatter:fv},lastValueVisible:false,priceLineVisible:false},0);
-      CH.chart.priceScale("vol",0).applyOptions({scaleMargins:{top:.82,bottom:0}});inst._s=[s];inst._pane=0;continue}
+      CH.chart.priceScale("vol",0).applyOptions({scaleMargins:{top:.84,bottom:0}});inst._s=[s];inst._pane=0;continue}
     if(d.id==="gann"){if(!CH.gp)CH.gp=new GannPrim();CH.gp.inst=inst;CH.main.attachPrimitive(CH.gp);CH.gpOn=CH.main;inst._pane=0;continue}
     if(B)compute(inst,B);const r=inst._r,pi=d.group==="pane"?++pane:0;inst._pane=pi;
     let m=0;if(pi&&r)for(const pl of r.plots)for(const v of pl.d)if(v!=null&&isFinite(v)&&Math.abs(v)>m)m=Math.abs(v);
@@ -570,6 +570,9 @@ function syncAuto(){if(!CH.chart)return;
 function buzz(){// a light tick on each step: vibration on Android; on iPhone (iOS 18+) Safari ticks when a switch control is toggled, so we toggle a hidden one
   try{if(navigator.vibrate&&navigator.vibrate(8))return;const l=q(".wh-hap");if(l)l.click()}catch(e){}}
 let OV=null;// the wheel whose big rolling list is over the chart
+// the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
+const TF_SLOW=IOS?1/0.6:ANDR?1/0.8:1;
 function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k), empty() when the list is empty
   const W={list:[],i:0,off:0,row:o.row||16,o};
   const mod=n=>{const L=W.list.length;return L?((n%L)+L)%L:0};
@@ -589,7 +592,8 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
     w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag");W.show(1)});
     w.addEventListener("pointermove",e=>{if(y0==null||W.list.length<2)return;const dy=e.clientY-y0;if(Math.abs(dy)>3)moved=1;
       // finger up = the next item slides into the middle
-      const d=-Math.round(dy/W.row),n=mod(i0+d);if(d!==w._d){w._d=d;buzz()}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,dy+d*W.row));W.draw()});
+      // o.slow: more finger travel per step, so the list turns slower
+      const P=W.row*(o.slow||1),d=-Math.round(dy/P),n=mod(i0+d);if(d!==w._d){w._d=d;buzz()}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(o.slow||1)));W.draw()});
     const end=e=>{if(y0==null)return;w.classList.remove("drag");
       if(!moved){if(!W.list.length){y0=null;if(o.empty)o.empty();return}
         const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1);else if(o.tap)o.tap()}
@@ -600,7 +604,7 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
     w.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(step(e.key==="ArrowDown"?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}}
       else if((e.key==="Enter"||e.key===" ")&&!W.list.length&&o.empty){e.preventDefault();o.empty()}})};
   return W}
-const TW=mkWheel("#cg-wheel",{keys:()=>allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf).map(t=>t.k),
+const TW=mkWheel("#cg-wheel",{slow:TF_SLOW,keys:()=>allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf).map(t=>t.k),
   lab:k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""},cur:()=>S.tf,set:k=>setTf(k),tap:()=>openIntervals(),row:19});
 const swList=()=>{const L=wl().s;return L.some(x=>x.key===S.sym.key)?L:[S.sym].concat(L)};
 const SW=mkWheel("#cg-swheel",{keys:()=>swList().map(x=>x.key),lab:k=>{const x=swList().find(z=>z.key===k);return x?x.sym:""},
@@ -817,7 +821,7 @@ function create(){
   CH.chart=L.createChart(el,{autoSize:true,
     layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:12,attributionLogo:true,panes:{enableResize:true}},
     crosshair:{mode:L.CrosshairMode.Normal},
-    rightPriceScale:{scaleMargins:{top:.12,bottom:.2},...scaleOpts()},
+    rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
     timeScale:{timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:7},
     handleScroll:{vertTouchDrag:false},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
