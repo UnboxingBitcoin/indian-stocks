@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Gann India">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <div class="wrap">
@@ -52,8 +52,8 @@
           <div class="cg-wheel cg-swheel" id="cg-swheel" role="listbox" aria-label="Stock: swipe up or down to step through the watchlist, tap to search" tabindex="0"><div class="wh-in"></div><input class="wh-hap" type="checkbox" switch tabindex="-1" aria-hidden="true"></div>
           <div class="cg-wheel cg-twheel" id="cg-wheel" role="listbox" aria-label="Timeframe up to 3 days: swipe up or down to change it, tap for all intervals" tabindex="0"><div class="wh-in"></div><input class="wh-hap" type="checkbox" switch tabindex="-1" aria-hidden="true"></div>
           <div class="cg-wheel cg-twheel cg-twheel2" id="cg-wheel2" role="listbox" aria-label="Weekly and longer timeframes: swipe up or down to change it, tap for all intervals" tabindex="0"><div class="wh-in"></div><input class="wh-hap" type="checkbox" switch tabindex="-1" aria-hidden="true"></div>
+          <div class="cg-tfrow" id="cg-tfrow" role="group" aria-label="Timeframe"></div>
         </div>
-        <div class="cg-tfrow" id="cg-tfrow" role="group" aria-label="Timeframe"></div>
         <div class="tvb-ic">
           <button class="tvb-b" id="cg-wlb" aria-label="Watchlists" title="Watchlists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg></button>
           <button class="tvb-b" id="cg-draw" aria-label="Drawing tools" title="Drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/><path d="M3 22h7" opacity=".6"/></svg></button>
@@ -422,6 +422,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 Promise.all([load(),loadLive()]).then(loadNightly);setInterval(()=>{if(!document.hidden)loadLive()},3*60*1000);setInterval(()=>{if(!document.hidden)load()},5*60*1000);
 </script>
-<script src="chart.js?v=17"></script>
+<script src="chart.js?v=18"></script>
 </body>
 </html>
