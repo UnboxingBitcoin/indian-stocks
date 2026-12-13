@@ -594,6 +594,6 @@ html[data-theme=noir] .cg-sc button.on{color:#000}
 @media (max-width:420px){.cg-legend .lg1 .lg-ex{display:none}}
 .tvb-pick .cg-tfrow{flex:0 1 auto;margin:0 2px 0 6px;padding:0 0 0 6px;border-left:1px solid var(--tv-line)}
 @media (hover:hover) and (pointer:fine) and (min-width:1000px){.cg-tvb .tvb-pick{flex:0 1 auto;min-width:0}.cg-tvb .tvb-pick .cg-swheel{flex:0 0 190px}.tvb-pick .cg-tfrow{min-width:0}}
-/* Dec 14: on phones the bottom pills sit 46 px above the screen edge (was 18) so the swipe-up strip at the bottom
+/* Dec 14: on touch screens in full screen the bottom pills sit 46 px above the screen edge (was 18) so the swipe-up strip at the bottom
    doesn't cover the wheels; same lift as the Crypto Gann Android app and mobile page */
-@media (pointer:coarse) and (max-width:699px){.cg-tvb{padding-bottom:46px}.cg-card.full .cg-tvb{padding-bottom:max(46px,calc(env(safe-area-inset-bottom) + 8px))}}
+@media (pointer:coarse){.cg-card.full .cg-tvb{padding-bottom:max(46px,calc(env(safe-area-inset-bottom) + 14px))}}
