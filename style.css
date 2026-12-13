@@ -519,3 +519,64 @@ html[data-theme=noir] .cg-sc button.on{color:#000}
 .cg-tvb{padding-top:8px;padding-bottom:18px}
 .cg-tvb .cg-wheel{height:54px}
 .cg-card.full .cg-tvb{padding-bottom:max(18px,calc(env(safe-area-inset-bottom) + 8px))}
+
+/* ===== Dec 13, round 3 (same values as Crypto Gann) ===== */
+/* the wheels fill the left pill, so there is no gap before the watchlist button; two timeframe wheels: up to 3D, and weekly and longer */
+.tvb-pick{max-width:none;flex:1 1 auto}
+.cg-tvb .cg-swheel{flex:1 1 0;min-width:64px}
+.cg-tvb .cg-twheel{flex:0 0 62px;width:62px}
+.cg-tvb .cg-twheel .wh-r{text-align:center;padding:0 2px}
+.cg-tvb .cg-twheel .wh-r.on{font-size:19px}
+.cg-tvb .cg-twheel2{border-left:1px solid var(--tv-line)}
+.cg-tvb .cg-twheel.away .wh-r.on{color:var(--muted);font-weight:600;font-size:17px}
+.cg-tvb .cg-twheel.none .wh-r.on{color:var(--muted);font-size:15px}
+@media (max-width:430px){.tvb-pick .tk-b{display:none}.tvb-pick{padding-left:4px}}
+@media (max-width:400px){.cg-tvb .cg-twheel{flex-basis:56px;width:56px}.cg-tvb .cg-twheel .wh-r.on{font-size:18px}.cg-tvb .cg-swheel{min-width:58px}}
+/* an invisible real switch over each wheel: on iPhone a tap on it gives the haptic tick */
+.cg-wheel input.wh-hap{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;z-index:2;cursor:inherit;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-appearance:none;appearance:none;background:none;pointer-events:auto;clip-path:inset(0 round 8px)}
+/* while you swipe a wheel the big list over the chart is ink (dark), not blue */
+.cg-whov .whov-r.on{color:var(--ink)}
+.cg-whov .whov-band{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.cg-wheel:focus-visible{box-shadow:0 0 0 2px var(--ink)}
+.cg-swheel.none .wh-r.on{color:var(--ink)}
+.cg-tvb .cg-wheel.drag .wh-r.on{color:var(--ink)}
+/* desktop: starred timeframes in a row at the top left, like TradingView; no wheels */
+.cg-tfrow{display:none}
+@media (hover:hover) and (pointer:fine) and (min-width:1000px){
+  .cg-top .cg-tick{flex:0 1 auto;max-width:420px}
+  .cg-tfrow{display:flex;align-items:center;gap:1px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;padding:0 8px;margin-right:auto}
+  .cg-tfrow::-webkit-scrollbar{display:none}
+  .tfr-b{flex:none;height:32px;min-width:32px;padding:0 8px;border-radius:6px;font-size:14px;font-weight:600;color:var(--ink);display:flex;align-items:center;justify-content:center}
+  .tfr-b:hover{background:var(--tv-hov)}
+  .tfr-b.on{background:var(--ink);color:var(--card)}
+  .tfr-all{min-width:26px;padding:0 6px;color:var(--muted)}
+  .cg-tvb .cg-twheel{display:none}
+  .cg-tvb .tvb-pick{flex:0 1 260px}
+  .cg-tvb{justify-content:flex-start}.cg-tvb .tvb-ic{margin-left:auto}
+}
+/* fold arrow on each indicator panel's legend */
+.cg-plg .plg-w{display:flex;align-items:flex-start;gap:6px}
+.cg-plg .plg-w .lg-tg{margin-top:-2px;height:22px;min-width:26px;padding:0 4px}
+.cg-plg.fold .lg-tg{margin-top:0}
+.cg-legend .inv{font-weight:600;color:var(--muted);font-size:11px}
+/* indicator settings: colour swatch buttons and the colour sheet */
+.cp-btn{flex:none;width:34px;height:28px;border-radius:7px;border:1px solid var(--tv-line);background:linear-gradient(var(--c),var(--c)),repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/10px 10px;box-shadow:inset 0 0 0 2px var(--card)}
+.st-note{font-size:13px;color:var(--muted)}
+.cp-pop{position:fixed;inset:0;z-index:120;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.25)}
+@media (min-width:700px){.cp-pop{align-items:center}}
+.cp-box{background:var(--card);color:var(--ink);border-radius:16px 16px 0 0;padding:14px 14px calc(12px + env(safe-area-inset-bottom));width:100%;max-width:360px;box-shadow:0 -6px 30px rgba(0,0,0,.25);--tv-line:rgba(127,127,127,.3);--tv:#2962ff}
+@media (min-width:700px){.cp-box{border-radius:14px}}
+.cp-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.cp-s{aspect-ratio:1;border-radius:5px;background:var(--c);border:1px solid rgba(127,127,127,.35)}
+.cp-grid .cp-s:nth-child(n+11):nth-child(-n+20){margin-bottom:6px}
+.cp-s.on{outline:2px solid var(--ink);outline-offset:1px}
+.cp-more{display:flex;align-items:center;gap:8px;margin:10px 0 4px;padding-top:10px;border-top:1px solid var(--tv-line)}
+.cp-add{position:relative;width:30px;height:30px;border-radius:6px;border:1px dashed var(--muted);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600;color:var(--muted);cursor:pointer;overflow:hidden}
+.cp-add input{position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0;border:0;cursor:pointer}
+.cp-cur{width:30px;height:30px;border-radius:6px;border:1px solid var(--tv-line);background:linear-gradient(var(--c),var(--c)),repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/10px 10px}
+.cp-op{display:flex;align-items:center;gap:10px;margin:10px 0 12px}
+.cp-op>span{font-size:14px;font-weight:600}
+.cp-op input[type=range]{flex:1;min-width:0;padding:0;border:0;height:24px;background:none;accent-color:var(--ink)}
+.cp-n{display:flex;align-items:center;gap:3px;font-size:14px;font-weight:600}
+.cp-n input{width:58px;font-size:15px;padding:5px 6px;text-align:right;border:1px solid var(--tv-line);border-radius:7px;background:transparent}
+.cp-ok{width:100%;height:40px}

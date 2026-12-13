@@ -6,7 +6,7 @@
 (()=>{
 // zoom (pinch and wheel) and price column drag 40% faster than the library's own (user, Dec 13); read by two small patches
 // in the vendored library (time zoom Kd and price-axis drag d_), the same as on Crypto Gann
-self.__lwcZoom=1.4;self.__lwcScale=1.4;
+self.__lwcZoom=2.1;self.__lwcScale=1.4;
 const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=1";
 const UPX="https://api.upstox.com/v3/historical-candle/";
 const SYMS="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/syms.json";
@@ -55,7 +55,7 @@ function mirror(){if(KEEP.hold)return;clearTimeout(KEEP.t);KEEP.t=setTimeout(()=
     KEEP.hold=false;mirror()}).catch(()=>{KEEP.hold=false})})();
 
 const CH={chart:null,main:null,lock:[],bars:[],src:"",ws:null,poll:null,loading:false,done:false,gen:0,day:null};
-window.CH=CH;
+window.CH=CH;CH.S=S;
 const q=s=>document.querySelector(s);
 if(!Array.isArray(S.fav))S.fav=FAV0.slice();
 if(!Array.isArray(S.cust))S.cust=[];
@@ -314,7 +314,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
-    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:!inst.sc,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:false,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
+    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:!inst.sc,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!inst.inv,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     inst._s=ser}
   CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
   attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false);paneSc()}
@@ -361,7 +361,10 @@ function gannLevels(inst,lo,hi){
   [["P","Primary",0,10**0],["S","Secondary",1,10],["T","Tertiary",2,100]].forEach(([k,nm,ci,m])=>{if(!p[k])return;
     if(p.whole&&lo!=null){const D=(last<100?10:1)*m,a=Math.max(1,Math.ceil(Math.cbrt(lo*D)-1e-9)),z=Math.floor(Math.cbrt(hi*D)+1e-9);
       if(z-a<=70){for(let n=a;n<=z;n++)out.push({p:n**3/D,ci,lab:`${short[nm]} ${n}³`});return}}
-    near(ci,nm+" cube",x=>short[nm]+" "+x.split(" ").pop())});
+    // near price: the 2 cubes above and the 2 below (primary, secondary), 4 and 4 for tertiary
+    const K=ci===2?4:2,e=Math.floor(Math.cbrt(last*m)+1e-9);
+    for(let j=K;j>=1;j--){const n=e+1-j;if(n>=1)out.push({p:n**3/m,ci,lab:`${short[nm]} −${j}`})}
+    for(let j=1;j<=K;j++){const n=e+j;out.push({p:n**3/m,ci,lab:`${short[nm]} +${j}`})}});
   if(p.SQ)near(3,"Square",x=>"Sq "+x.split(" ").pop());
   if(p.S9)near(4,"Sq9 ",x=>"Sq9 "+x.split(" ").pop());
   if(p.S12)near(5,"Sq12 ",x=>"Sq12 "+x.split(" ").pop());
@@ -372,7 +375,12 @@ function calcLevelsSafe(P){if(typeof calcLevels==="function")return calcLevels(P
   [[f,"Secondary",10],[g,"Tertiary",100]].forEach(([n,nm,d])=>{[-3,-2,-1].forEach(k=>r[`${nm} cube −${-k}`]=cb(n+k+1)/d);[1,2,3].forEach(k=>r[`${nm} cube +${k}`]=cb(n+k)/d)});
   r["Square −1"]=Math.floor(h)**2;r["Square +1"]=(Math.floor(h)+1)**2;return r}
 const gOp=(p,ci)=>{const v=[p.opP,p.opS,p.opT][ci]??p.op;return Math.max(.05,Math.min(1,(+v||25)/100))};// primary 40%, secondary 30%, tertiary 20% by default
-function hexA(c,a){const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return c;const n=parseInt(m[1],16);return`rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
+function rgbOf(c){c=String(c||"").trim();let m=/^#([0-9a-f]{3,8})$/i.exec(c);
+  if(m){let h=m[1];if(h.length===3||h.length===4)h=h.split("").map(x=>x+x).join("");if(h.length!==6&&h.length!==8)return null;
+    const n=k=>parseInt(h.slice(k,k+2),16);return[n(0),n(2),n(4),h.length===8?n(6)/255:1]}
+  m=/^rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,\/]+([\d.]+%?))?\s*\)$/i.exec(c);
+  if(m){let a=m[4]==null?1:m[4].endsWith("%")?parseFloat(m[4])/100:+m[4];return[+m[1],+m[2],+m[3],a]}return null}
+function hexA(c,a){const r=rgbOf(c);if(!r)return c;return`rgba(${r[0]},${r[1]},${r[2]},${+(r[3]*a).toFixed(3)})`}
 class BandPrim{// shaded zone between two levels of an oscillator (RSI 30 to 70 and the like)
   constructor(b,col){this.b=b;this.col=col;const self=this;this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
   attached(x){this.series=x.series}detached(){this.series=null}
@@ -448,7 +456,7 @@ function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
   const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instC(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
-  return`<div class="lg-r${inst.hide?" off":""}" data-u="${inst.u}"><span class="nm">${esc(instName(inst))}</span>${inst.hide?"":vs}${gear}</div>`}
+  return`<div class="lg-r${inst.hide?" off":""}" data-u="${inst.u}"><span class="nm">${esc(instName(inst))}${inst.inv&&inst._pane?' <span class="inv">Inverted</span>':""}</span>${inst.hide?"":vs}${gear}</div>`}
 function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
@@ -464,7 +472,9 @@ function legend(p){
   if(!CH.chart||!CH.panes||S.legMin)return;const ps=CH.chart.panes(),top0=plot.getBoundingClientRect().top;
   for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;const pe=ps[inst._pane].getHTMLElement&&ps[inst._pane].getHTMLElement();
     let top;if(pe)top=pe.getBoundingClientRect().top-top0;else{top=0;for(let k=0;k<inst._pane;k++)top+=CH.chart.paneSize(k).height+1}
-    const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=(top+4)+"px";d.innerHTML=indRow(inst,i);plot.appendChild(d)}}
+    const d=document.createElement("div");d.className="cg-legend cg-plg"+(inst.fold?" fold":"");d.style.top=(top+4)+"px";
+    d.innerHTML=inst.fold?`<button class="lg-tg min" data-plf="${inst.u}" aria-label="Show ${esc(instName(inst,true))}" aria-expanded="false">${CHEV_D}<span>${esc(DEF(inst.id).short||DEF(inst.id).name)}</span></button>`
+      :`<div class="plg-w">${indRow(inst,i)}<button class="lg-tg" data-plf="${inst.u}" aria-label="Fold ${esc(instName(inst,true))}" aria-expanded="true">${CHEV_U}</button></div>`;plot.appendChild(d)}}
 function header(){const el=q("#cg-px");if(!el||!CH.bars.length)return;const b=CH.bars[CH.bars.length-1],D=CH.day;
   const c=D&&D.prev?D.close/D.prev-1:null,when=D&&D.date===istDate(Date.now())?"Change today":"Change on the last trading day";
   const ab=D&&D.prev?D.close-D.prev:null;
@@ -481,6 +491,7 @@ function foldLegend(){const box=q("#cg-legend .lg-inds"),plg=[...document.queryS
   else done()}
 q("#cg-card")&&q("#cg-card").addEventListener("click",e=>{const s=e.target.closest("[data-set]"),d=e.target.closest("[data-del]");
   if(e.target.closest("[data-lgt]")){e.stopPropagation();foldLegend();return}
+  const pf=e.target.closest("[data-plf]");if(pf){e.stopPropagation();const x=S.inds.find(z=>z.u===+pf.dataset.plf);if(x){x.fold=!x.fold;save();legend()}return}
   if(s){e.stopPropagation();openSettings(+s.dataset.set)}else if(d){e.stopPropagation();removeInd(+d.dataset.del)}});
 
 /* ---------- indicator list & settings (sheet) ---------- */
@@ -543,33 +554,69 @@ const wSel=(ci,cur)=>`<select class="st-w" data-w="${ci}" aria-label="Line thick
 function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id);if(!d)return;
   inst.p=inst.p||{};inst.c=inst.c||[];const p=instP(inst);let h="";
   if(d.id==="gann"){
-    h+=`<div class="st-g">Levels</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span><input type="color" data-c="${ci}" value="${instC(inst,ci)}" aria-label="${d.cnames[ci]} colour"></label>`).join("");
+    h+=`<div class="st-g">Levels</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span>${cpBtn(ci,instC(inst,ci),d.cnames[ci])}</label>`).join("");
     h+=`<div class="st-g">Display</div>`+d.params.filter(x=>!GT.some(g=>g[0]===x.k)).map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`:`<label class="st-r"><span>${esc(x.l)}</span><input type="number" inputmode="decimal" data-k="${x.k}" value="${p[x.k]}" min="${x.min}" max="${x.max}" step="${x.step}"></label>`).join("");
   }else{
-    if(d.multi){const p2=instP(inst);h+=`<div class="st-g">Lines</div>`+Array.from({length:d.multi},(_,i)=>`<div class="st-r ma-r"><input type="checkbox" data-k="o${i+1}" ${p2["o"+(i+1)]?"checked":""} aria-label="Show line ${i+1}"><span>${d.short}</span><input type="number" inputmode="numeric" data-k="l${i+1}" value="${p2["l"+(i+1)]}" min="1" max="2000" step="1" aria-label="Line ${i+1} length"><input type="color" data-c="${i}" value="${instC(inst,i)}" aria-label="Line ${i+1} colour">${wSel(i,instW(inst,i,1.5))}</div>`).join("")}
+    if(d.multi){const p2=instP(inst);h+=`<div class="st-g">Lines</div>`+Array.from({length:d.multi},(_,i)=>`<div class="st-r ma-r"><input type="checkbox" data-k="o${i+1}" ${p2["o"+(i+1)]?"checked":""} aria-label="Show line ${i+1}"><span>${d.short}</span><input type="number" inputmode="numeric" data-k="l${i+1}" value="${p2["l"+(i+1)]}" min="1" max="2000" step="1" aria-label="Line ${i+1} length">${cpBtn(i,instC(inst,i),"Line "+(i+1))}${wSel(i,instW(inst,i,1.5))}</div>`).join("")}
     const ps0=d.multi?d.params.filter(x=>x.ma==null):d.params;
     if(ps0.length)h+=`<div class="st-g">Inputs</div>`+ps0.map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`
       :x.opts?`<label class="st-r"><span>${esc(x.l)}</span><select data-k="${x.k}">${x.opts.map(o=>`<option ${o===p[x.k]?"selected":""}>${o}</option>`).join("")}</select></label>`
       :`<label class="st-r"><span>${esc(x.l)}</span><input type="number" inputmode="decimal" data-k="${x.k}" value="${p[x.k]}" min="${x.min}" max="${x.max}" step="${x.step}"></label>`).join("");
     const pl=(inst._r?inst._r.plots:[]).map((x,k)=>({n:x.n,ci:x.ci??k,t:x.t,w:x.w})).filter(x=>x.t!=="hist");const seen=new Set();
     const cs=d.multi?[]:pl.filter(x=>!seen.has(x.ci)&&seen.add(x.ci));
-    if(cs.length)h+=`<div class="st-g">Colour and thickness</div>`+cs.map(x=>`<label class="st-r"><span>${esc(x.n)}</span><input type="color" data-c="${x.ci}" value="${instC(inst,x.ci)}">${wSel(x.ci,instW(inst,x.ci,x.w))}</label>`).join("");
+    if(cs.length)h+=`<div class="st-g">Colour and thickness</div>`+cs.map(x=>`<div class="st-r"><span>${esc(x.n)}</span>${cpBtn(x.ci,instC(inst,x.ci),x.n)}${wSel(x.ci,instW(inst,x.ci,x.w))}</div>`).join("");
   }
+  if(d.group==="pane")h+=`<div class="st-g">Scale</div><label class="st-r"><input type="checkbox" data-inv ${inst.inv?"checked":""}><span>Invert scale</span></label>`;
+  else if(d.id!=="gann"&&d.id!=="vol")h+=`<div class="st-g">Scale</div><div class="st-r st-note">On the price chart, this follows the chart's Invert button.</div>`;
   h+=`<div class="st-btns"><button class="pk-b" data-act="reset">Reset</button><button class="pk-b" data-act="hide">${inst.hide?"Show":"Hide"}</button><button class="pk-b" data-act="del">Remove</button><button class="pk-b pri" data-act="done">Done</button></div>`;
   const body=h2el(`<div class="cg-set">${h}</div>`);sheet(d.id==="gann"?"Gann Cubes & Squares":instName(inst),body);
   let t=0;const apply=()=>{clearTimeout(t);t=setTimeout(()=>{save();if(d.id==="gann")gannAttach();else buildInds();legend();toolbar();const hd=q(".cg-sh-h b");if(hd&&d.id!=="gann")hd.textContent=instName(inst)},120)};
   body.oninput=body.onchange=e=>{const el=e.target;
     if(el.dataset.k){const x=d.params.find(z=>z.k===el.dataset.k);let v=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:parseFloat(el.value);
       if(typeof v==="number"){if(isNaN(v))return;v=Math.min(x.max,Math.max(x.min,v))}inst.p[el.dataset.k]=v;apply()}
-    if(el.dataset.c){inst.c[+el.dataset.c]=el.value;apply()}
+    if(el.dataset.inv!=null){inst.inv=el.checked;delete inst.sc;apply()}
     if(el.dataset.w){inst.w=inst.w||[];inst.w[+el.dataset.w]=parseFloat(el.value);apply()}};
-  body.onclick=e=>{const a=e.target.closest("[data-act]");if(!a)return;const k=a.dataset.act;
-    if(k==="reset"){inst.p={};inst.c=[];inst.w=[];changed(inst.id);openSettings(u)}
+  body.onclick=e=>{const cb=e.target.closest("[data-cp]");
+    if(cb){e.preventDefault();const ci=+cb.dataset.cp;colourPick(instC(inst,ci),cb.getAttribute("aria-label"),v=>{inst.c[ci]=v;cb.style.setProperty("--c",v);apply()});return}
+    const a=e.target.closest("[data-act]");if(!a)return;const k=a.dataset.act;
+    if(k==="reset"){inst.p={};inst.c=[];inst.w=[];delete inst.inv;changed(inst.id);openSettings(u)}
     else if(k==="hide"){inst.hide=!inst.hide;changed(inst.id);closeSheet()}
     else if(k==="del"){removeInd(u);closeSheet()}else closeSheet()}}
 
+/* ---------- colour sheet: 80 colours like TradingView, a custom colour, and an opacity bar ---------- */
+const CP=["#ffffff","#d1d4dc","#b2b5be","#9598a1","#787b86","#5d606b","#434651","#2a2e39","#131722","#000000",
+  "#f23645","#ff9800","#ffeb3b","#4caf50","#089981","#00bcd4","#2962ff","#673ab7","#9c27b0","#e91e63",
+  "#fccbcd","#ffe0b2","#fff9c4","#c8e6c9","#ace5dc","#b2ebf2","#bbd9fb","#d1c4e9","#e1bee7","#f8bbd0",
+  "#faa1a4","#ffcc80","#fff59d","#a5d6a7","#70ccbd","#80deea","#90bff9","#b39ddb","#ce93d8","#f48fb1",
+  "#f77c80","#ffb74d","#fff176","#81c784","#42bda8","#4dd0e1","#5b9cf6","#9575cd","#ba68c8","#f06292",
+  "#f7525f","#ffa726","#ffee58","#66bb6a","#22ab94","#26c6da","#3179f5","#7e57c2","#ab47bc","#ec407a",
+  "#b22833","#f57c00","#fbc02d","#388e3c","#056656","#0097a7","#1848cc","#512da8","#7b1fa2","#c2185b",
+  "#801922","#e65100","#f57f17","#1b5e20","#00332a","#006064","#0c3299","#311b92","#4a148c","#880e4f"];
+const hex2=n=>Math.round(n).toString(16).padStart(2,"0");
+function cpBtn(ci,col,name){return`<button type="button" class="cp-btn" data-cp="${ci}" style="--c:${esc(col)}" aria-label="${esc(name)} colour"></button>`}
+// colours are kept as #rrggbb, or #rrggbbaa when the opacity is under 100%
+function colourPick(cur,title,done){const r=rgbOf(cur)||[41,98,255,1];let hex="#"+hex2(r[0])+hex2(r[1])+hex2(r[2]),op=Math.round(r[3]*100);
+  const old=q(".cp-pop");if(old)old.remove();
+  const w=document.createElement("div");w.className="cp-pop";
+  w.innerHTML=`<div class="cp-box" role="dialog" aria-label="${esc(title||"Colour")}"><div class="cp-grid">${CP.map(c=>`<button type="button" class="cp-s" data-hex="${c}" style="--c:${c}" aria-label="${c}"></button>`).join("")}</div>
+<div class="cp-more"><label class="cp-add" title="Custom colour" aria-label="Custom colour">+<input type="color"></label><span class="cp-cur"></span></div>
+<div class="cp-op"><span>Opacity</span><input type="range" min="0" max="100" step="1" aria-label="Opacity"><label class="cp-n"><input type="number" inputmode="numeric" min="0" max="100" aria-label="Opacity in percent">%</label></div>
+<button type="button" class="pk-b pri cp-ok">Done</button></div>`;
+  document.body.appendChild(w);
+  const rng=w.querySelector('input[type=range]'),num=w.querySelector('.cp-n input'),cus=w.querySelector('input[type=color]');
+  const val=()=>op>=100?hex:hex+hex2(op/100*255);
+  const show=()=>{rng.value=op;num.value=op;cus.value=hex;w.querySelector(".cp-cur").style.setProperty("--c",val());rng.style.setProperty("--c",hex);
+    w.querySelectorAll(".cp-s").forEach(b=>b.classList.toggle("on",b.dataset.hex===hex))};
+  const set=()=>{show();done(val())};show();
+  w.addEventListener("click",e=>{if(e.target===w||e.target.closest(".cp-ok")){w.remove();return}
+    const b=e.target.closest(".cp-s");if(b){hex=b.dataset.hex;set()}});
+  rng.oninput=()=>{op=+rng.value;set()};
+  num.oninput=()=>{const v=parseInt(num.value,10);if(isNaN(v))return;op=Math.max(0,Math.min(100,v));rng.value=op;set()};
+  cus.oninput=()=>{hex=cus.value.toLowerCase();set()}}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const p=q(".cp-pop");if(p){e.stopImmediatePropagation();p.remove()}}},true);
+
 /* ---------- toolbar ---------- */
-function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=snapView();S.tf=k;save();toolbar();reload()}
+function setTf(k){const t=allTfs().find(z=>z.k===k);if(S.tf===k||!t)return;CH.keep=snapView();S.tf=k;if(isHi(t))S.tfHi=k;else S.tfLo=k;save();toolbar();reload()}
 const TGR=Object.entries(UNITS).map(([u,U])=>[U[0],t=>unitOf(t)===u]);
 function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Intervals",body);
   let fresh=null,un="m",nv="";
@@ -605,8 +652,12 @@ function syncAuto(){if(!CH.chart)return;
 // timeframe wheel: swipe up or down (or use the mouse wheel / arrow keys) to step through the starred timeframes, like TradingView's phone app
 // wheels: swipe up or down (or use the mouse wheel / arrow keys) to step through a list, like TradingView's phone app.
 // TW steps through the starred timeframes, SW through the stocks of the selected watchlist. Both loop.
-function buzz(){// a light tick on each step: vibration on Android; on iPhone (iOS 18+) Safari ticks when a switch control is toggled, so we toggle a hidden one
-  try{if(navigator.vibrate&&navigator.vibrate(8))return;const l=q(".wh-hap");if(l)l.click()}catch(e){}}
+// Haptics. Android: a short vibration on each step. iPhone: Safari only ticks when a real switch control is tapped.
+// Since iOS 26.5 a switch toggled by code no longer ticks, so each wheel is covered by an invisible real switch (.wh-hap):
+// a tap on the wheel lands on it and the phone ticks. On older iPhones the code toggle below still ticks on each step.
+function buzz(){try{if(navigator.vibrate&&navigator.vibrate(8))return;if(!IOS)return;
+  const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");l.appendChild(i);
+  l.setAttribute("aria-hidden","true");l.style.cssText="position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0";document.body.appendChild(l);l.click();l.remove()}catch(e){}}
 let OV=null;// the wheel whose big rolling list is over the chart
 // the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
@@ -623,18 +674,18 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
   W.show=on=>{if(!W.list.length)return;let v=q("#cg-whov");const plot=q(".cg-plot");if(!plot)return;
     if(!v){v=document.createElement("div");v.id="cg-whov";v.className="cg-whov";v.setAttribute("aria-hidden","true");v.innerHTML='<div class="whov-band"></div><div class="whov-in"></div>';plot.appendChild(v)}
     v.classList.toggle("wide",!!o.wide);clearTimeout(v._t);if(on){OV=W;v.classList.add("on");W.draw()}else v._t=setTimeout(()=>v.classList.remove("on"),450)};
-  W.sync=()=>{const w=q(sel);if(!w)return;W.list=o.keys();W.i=Math.max(0,W.list.indexOf(o.cur()));W.off=0;W.draw();
+  W.sync=()=>{const w=q(sel);if(!w)return;W.list=o.keys();let k0=W.list.indexOf(o.cur());if(k0<0&&o.home)k0=W.list.indexOf(o.home());W.i=Math.max(0,k0);W.off=0;W.draw();
     if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
     const step=(d,pop)=>{if(W.list.length<2)return false;if(pop)W.show(1);W.i=mod(W.i+d);W.off=0;W.draw();buzz();if(pop)W.show(0);return true};
     const commit=()=>{const k=W.list[W.i];if(k&&k!==o.cur())o.set(k)};
-    w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag");W.show(1)});
+    w.addEventListener("pointerdown",e=>{y0=e.clientY;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag");W.show(1)});
     w.addEventListener("pointermove",e=>{if(y0==null||W.list.length<2)return;const dy=e.clientY-y0;if(Math.abs(dy)>3)moved=1;
       // finger up = the next item slides into the middle
       // o.slow: more finger travel per step, so the list turns slower
       const P=W.row*(o.slow||1),d=-Math.round(dy/P),n=mod(i0+d);if(d!==w._d){w._d=d;buzz()}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(o.slow||1)));W.draw()});
     const end=e=>{if(y0==null)return;w.classList.remove("drag");
       if(!moved){if(!W.list.length){y0=null;if(o.empty)o.empty();return}
-        const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1);else if(o.tap)o.tap()}
+        const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1);else if(o.tap)setTimeout(o.tap,0)}
       y0=null;W.off=0;W.draw();W.show(0);if(moved&&W.list[W.i]!==o.cur())buzz(1);commit()};
     w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
     w.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)<2)return;const now=Date.now();if(now-(w._wt||0)<120)return;w._wt=now;
@@ -642,14 +693,22 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
     w.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(step(e.key==="ArrowDown"?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}}
       else if((e.key==="Enter"||e.key===" ")&&!W.list.length&&o.empty){e.preventDefault();o.empty()}})};
   return W}
-const TW=mkWheel("#cg-wheel",{slow:TF_SLOW,keys:()=>allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf).map(t=>t.k),
-  lab:k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""},cur:()=>S.tf,set:k=>setTf(k),tap:()=>openIntervals(),row:19});
+// two timeframe wheels: up to 3D on the first, weekly and longer on the second (starred ones, plus the one in use)
+const HI=604800,isHi=t=>t.sec>=HI;
+const tfKeys=hi=>allTfs().filter(t=>isHi(t)===hi&&(S.fav.includes(t.k)||t.k===S.tf)).map(t=>t.k);
+const tfLab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
+const TW=mkWheel("#cg-wheel",{slow:TF_SLOW,keys:()=>tfKeys(false),lab:tfLab,cur:()=>S.tf,home:()=>S.tfLo||"1d",set:k=>setTf(k),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"D",row:19});
+const TW2=mkWheel("#cg-wheel2",{slow:TF_SLOW,keys:()=>tfKeys(true),lab:tfLab,cur:()=>S.tf,home:()=>S.tfHi||"1w",set:k=>setTf(k),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"W+",row:19});
+// desktop: the starred timeframes as a row at the top left, like TradingView (no wheels)
+function tfRow(){const el=q("#cg-tfrow");if(!el)return;const ks=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);
+  el.innerHTML=ks.map(t=>`<button class="tfr-b${t.k===S.tf?" on":""}" data-tf="${t.k}" aria-pressed="${t.k===S.tf}">${esc(t.l)}</button>`).join("")+`<button class="tfr-b tfr-all" data-tfall aria-label="All intervals"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  el.onclick=e=>{const b=e.target.closest("[data-tf]");if(b){setTf(b.dataset.tf);return}if(e.target.closest("[data-tfall]"))openIntervals()}}
 const swList=()=>{const L=wl().s;return L.some(x=>x.key===S.sym.key)?L:[S.sym].concat(L)};
 const SW=mkWheel("#cg-swheel",{keys:()=>swList().map(x=>x.key),lab:k=>{const x=swList().find(z=>z.key===k);return x?x.sym:""},
   cur:()=>S.sym.key,set:k=>{const x=swList().find(z=>z.key===k);if(x)setSym(x)},tap:()=>openSearch(),row:19,wide:1});
 function toolbar(){
   // bottom bar, like TradingView's phone app: one pill with the stock and timeframe wheels, one with drawing tools, indicators and more. Cubes and Reset sit in the top row; undo and redo under the drawing tools
-  TW.sync();
+  TW.sync();TW2.sync();tfRow();
   const n=S.inds.filter(x=>x.id!=="vol"&&x.id!=="gann").length;q("#cg-n").textContent=n?n:"";
   q("#cg-fx").onclick=openPicker;
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide);q("#cg-gann").classList.toggle("on",!!g);q("#cg-gann").setAttribute("aria-pressed",g?"true":"false");
@@ -773,10 +832,9 @@ function attachDraw(){if(!CH.main)return;if(!CH.dp)CH.dp=new DrawPrim();if(CH.dp
 const redraw=()=>CH.dp&&CH.dp.req&&CH.dp.req();
 /* Price labels on the price column, like TradingView: one label per line (Gann levels, horizontal lines), in price order,
    moved apart just enough that none covers another. The last price label stays on its price; the others make room for it. */
-function solid(c,a){const m=/^#([0-9a-f]{6})$/i.exec(c),b=/^#([0-9a-f]{6})$/i.exec(colors().bg)||[0,"ffffff"];if(!m)return c;
-  const n=parseInt(m[1],16),k=parseInt(b[1],16),mix=(x,y)=>Math.round(x*a+y*(1-a));
-  return`rgb(${mix(n>>16,k>>16)},${mix((n>>8)&255,(k>>8)&255)},${mix(n&255,k&255)})`}
-function lum(c){const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return .5;const n=parseInt(m[1],16);return(.299*(n>>16)+.587*((n>>8)&255)+.114*(n&255))/255}
+function solid(c,a){const n=rgbOf(c),k=rgbOf(colors().bg)||[255,255,255,1];if(!n)return c;a*=n[3];const mix=(x,y)=>Math.round(x*a+y*(1-a));
+  return`rgb(${mix(n[0],k[0])},${mix(n[1],k[1])},${mix(n[2],k[2])})`}
+function lum(c){const n=rgbOf(c);if(!n)return .5;return(.299*n[0]+.587*n[1]+.114*n[2])/255}
 function lblH(){return Math.round(12*1.5)+1}
 function stackLabels(){const out=[],m=CH.main;if(!m||!CH.chart||!CH.bars.length)return out;const H=CH.chart.paneSize(0).height,c=colors();
   const add=(p,t,bg,fg)=>{const y=m.priceToCoordinate(p);if(y==null||!isFinite(y)||y<0||y>H)return;out.push({y,y0:y,t,bg,fg})};
@@ -873,7 +931,7 @@ function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
   CH.chart.priceScale("right",0).applyOptions({autoScale:true});
   S.inds.forEach(x=>delete x.sc);save();
   CH.chart.panes().forEach((p,i)=>{if(i)try{CH.chart.priceScale("right",i).applyOptions({autoScale:true})}catch(e){}});
-  ts.applyOptions({barSpacing:7,rightOffset:14});ts.scrollToRealTime();sizePanes();syncAuto();toast("Chart reset")}
+  ts.applyOptions({barSpacing:7,rightOffset:18});ts.scrollToRealTime();sizePanes();syncAuto();toast("Chart reset")}
 /* ---------- lifecycle ---------- */
 const addScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.appendChild(s)});
 function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolve();
@@ -884,8 +942,8 @@ function create(){
     layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:12,attributionLogo:true,panes:{enableResize:true}},
     crosshair:{mode:L.CrosshairMode.Normal},
     rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
-    timeScale:{timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:7},
-    handleScroll:{vertTouchDrag:false},kineticScroll:{touch:true,mouse:false},
+    timeScale:{timeVisible:true,secondsVisible:false,rightOffset:18,barSpacing:7},
+    handleScroll:{vertTouchDrag:q("#cg-card").classList.contains("full")},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
   mainSeries();chartTheme();
   CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);legend(p)});
@@ -895,6 +953,15 @@ function create(){
   // after a drag on the price column (or a panel divider) the Auto button and panel legends follow
   const after=()=>setTimeout(()=>{keepSc();syncAuto();legend()},60);
   ["wheel","dblclick"].forEach(ev=>el.addEventListener(ev,after,{passive:true}));
+  // mouse wheel or trackpad over a price column: stretch or squeeze that panel's prices (the chart moves with it), like TradingView
+  el.addEventListener("wheel",e=>{if(!CH.chart||e.ctrlKey)return;const r=el.getBoundingClientRect();let pw=0;try{pw=CH.chart.priceScale("right",0).width()}catch(x){}
+    if(!pw||e.clientX<r.right-pw)return;const dy=e.deltaMode===1?e.deltaY*33:e.deltaY;if(!dy)return;
+    let y=e.clientY-r.top,pi=0;const ps=CH.chart.panes();for(;pi<ps.length-1;pi++){const h=CH.chart.paneSize(pi).height+1;if(y<h)break;y-=h}
+    e.preventDefault();e.stopPropagation();
+    const sc=CH.chart.priceScale("right",pi),v=sc.getVisibleRange();if(!v||!isFinite(v.from)||!isFinite(v.to))return;
+    const f=Math.pow(1.05,Math.max(-4,Math.min(4,dy/100))),lg=pi===0&&S.log&&v.from>0;// down: squeeze (more prices fit), up: stretch
+    let a=lg?Math.log(v.from):v.from,b=lg?Math.log(v.to):v.to;const m=(a+b)/2,hw=(b-a)/2*f;a=m-hw;b=m+hw;
+    sc.applyOptions({autoScale:false});sc.setVisibleRange(lg?{from:Math.exp(a),to:Math.exp(b)}:{from:a,to:b});after()},{capture:true,passive:false});
   // the finger or mouse can be let go anywhere on the page (often past the chart's edge), so the release is caught on the whole page
   let down=false;["pointerdown","touchstart"].forEach(ev=>el.addEventListener(ev,()=>{down=true},{passive:true}));
   ["pointerup","touchend","pointercancel","touchcancel"].forEach(ev=>document.addEventListener(ev,()=>{if(down){down=false;after()}},{passive:true}));
@@ -936,6 +1003,8 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="India Gann"}
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
+// the site opens straight on the chart, in full screen
+(function(){const b=document.querySelector('nav button[data-v="chart"]');if(!b)return;b.click();setFull(true)})();
 window.chartSymbol=async s=>{try{await loadSyms()}catch(e){}const x=findSym(s);if(x)setSym(x);return!!x};
 window.chartSearch=t=>setTimeout(()=>openSearch(t),300);
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload()};
