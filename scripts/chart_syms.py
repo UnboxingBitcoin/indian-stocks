@@ -23,6 +23,10 @@ def title(s):
     return s.title() if s.isupper() and len(s) > 4 else s
 
 
+def is_share(isin):
+    return len(isin) == 12 and isin.startswith("INE") and isin[7:9] == "01"
+
+
 def from_upstox():
     data = json.loads(gzip.decompress(get(UPSTOX)))
     nse, bse, idx = {}, {}, []
@@ -34,7 +38,9 @@ def from_upstox():
         if seg == "NSE_EQ" and it in EQ_TYPES and r.get("isin", "").startswith("INE"):
             if sym not in nse or it == "EQ":
                 nse[sym] = [sym, title(r.get("name")), key, "N", r["isin"]]
-        elif seg == "BSE_EQ" and it in EQ_TYPES and r.get("isin", "").startswith("IN"):
+        elif seg == "BSE_EQ" and is_share(r.get("isin", "")):
+            # BSE marks its groups (A, B, T, X, Z...) in instrument_type, so go by
+            # the ISIN: INE + issuer + "01" is an equity share.
             bse[r["isin"]] = [sym, title(r.get("name")), key, "B", r["isin"]]
         elif seg in ("NSE_INDEX", "BSE_INDEX") and it == "INDEX":
             nm = (r.get("name") or sym).strip()
