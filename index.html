@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Gann India">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div class="wrap">
@@ -48,6 +48,7 @@
         <div class="cg-dtools" id="cg-dtools"></div>
         <div class="cg-dsel" id="cg-dsel"></div>
         <div class="cg-dhist" id="cg-dhist"><button class="dh" id="cg-undo" aria-label="Undo drawing change" title="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button class="dh" id="cg-redo" aria-label="Redo drawing change" title="Redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button></div>
+        <div class="cg-sc" id="cg-sc" role="group" aria-label="Price column"><button data-sc="auto" title="Fit the price column to the candles">Auto</button><button data-sc="log" title="Log scale">Log</button><button data-sc="inv" title="Invert the price column">Invert</button></div>
         <div class="cg-hint" id="cg-hint"></div>
         <div class="cg-status" id="cg-status">Loading chart…</div>
         <button class="cg-latest" id="cg-latest" aria-label="Go to latest bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
@@ -65,7 +66,7 @@
         </div>
       </div>
     </div>
-    <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Tap the stock name at the top to see all your watchlists; ☆ adds the stock to the selected one. At the bottom, swipe the stock name up or down to step through the watchlist, and the timeframe wheel next to it to change timeframe; tap the stock to search, or the timeframe for all intervals and to add a custom one. The pencil opens drawing tools down the left with undo and redo, and ••• holds chart type, Auto, Log, Invert and Cubes settings. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
+    <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Tap the stock name at the top to see all your watchlists; ☆ adds the stock to the selected one. At the bottom, swipe the stock name up or down to step through the watchlist, and the timeframe wheel next to it to change timeframe; tap the stock to search, or the timeframe for all intervals and to add a custom one. The pencil opens drawing tools down the left with undo and redo, Auto, Log and Invert sit at the bottom right of the chart, and ••• holds chart type and Cubes settings. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
   </section>
   <!-- Watchlists -->
   <section class="view" id="v-watch">
@@ -425,6 +426,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 Promise.all([load(),loadLive()]).then(loadNightly);setInterval(()=>{if(!document.hidden)loadLive()},3*60*1000);setInterval(()=>{if(!document.hidden)load()},5*60*1000);
 </script>
-<script src="chart.js?v=6"></script>
+<script src="chart.js?v=7"></script>
 </body>
 </html>
