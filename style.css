@@ -347,7 +347,7 @@ body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))
 /* the big rolling list for stock names */
 .cg-whov.wide .whov-band{width:min(260px,80%);margin-left:max(-130px,-40%)}
 /* search sheet: the search box at the bottom, a star on every row */
-.cg-pick.sy .sy-f{position:sticky;bottom:-14px;background:var(--card);padding:6px 0 4px;margin-bottom:-6px;display:flex;align-items:center;gap:6px;border-top:1px solid var(--tv-line)}
+.cg-pick.sy .sy-f{position:sticky;top:-8px;z-index:2;background:var(--card);padding:6px 0 6px;margin-top:-6px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--tv-line)}
 .cg-pick.sy .sy-f svg{width:18px;height:18px;color:var(--muted);flex:none;margin-left:4px}
 .cg-pick.sy .sy-f .pk-q{margin:0;font-size:16px}
 .sy-r{display:flex;align-items:center;gap:0;padding:0;border-radius:8px}
@@ -375,3 +375,27 @@ body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))
 @media (min-width:900px){#cg-chart{height:calc(clamp(400px,calc(100svh - 336px),860px) + var(--cgx,0px))}}
 @media (max-width:699px){#cg-chart{height:calc(clamp(300px,calc(100svh - 392px),900px) + var(--cgx,0px))}}
 @media (min-width:700px) and (max-width:899px){#cg-chart{height:calc(clamp(400px,calc(100svh - 374px),900px) + var(--cgx,0px))}}
+
+/* keyboard: search boxes are 16 px (iPhone zooms the page into smaller fields), stay pinned while the list scrolls,
+   and search sheets open from the top of the screen on phones, where the keyboard can't reach them */
+.pk-q,.st-r input[type=number],.st-r select{font-size:16px}
+.cg-pick:not(.sy) > .pk-q{position:sticky;top:-8px;z-index:2;background:var(--card);margin-top:0;box-shadow:0 -8px 0 var(--card)}
+@media (max-width:699px){
+  .cg-sheet.top{align-items:flex-start}
+  .cg-sheet.top .cg-sh{border-radius:0 0 16px 16px;height:min(88svh,calc(var(--vvh,100svh) - 8px));max-height:none;padding-top:env(safe-area-inset-top);padding-bottom:0;box-shadow:0 6px 30px rgba(0,0,0,.25)}
+  .cg-sheet.top .cg-sh-b{flex:1;min-height:0}
+}
+
+/* watchlist screen */
+nav button .ns{display:none}
+@media (max-width:430px){nav button .nl{display:none}nav button .ns{display:inline}nav .in{gap:2px}nav button{padding-left:2px;padding-right:2px;letter-spacing:.02em}}
+.wv-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.wv-h h2{margin:0}
+.wv-tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 4px 6px 2px;margin:0 -4px 6px 0;scrollbar-width:none}.wv-tabs::-webkit-scrollbar{display:none}
+.wv-tabs .chip{flex:none;white-space:nowrap}.wv-c{font-family:"Space Mono",monospace;font-size:11px;opacity:.7;margin-left:3px}
+.wv-l{margin-top:4px}.wv-r .px{min-width:92px}.wv-r.cur .sy{text-decoration:underline;text-underline-offset:3px}
+.wv-x{font:700 10px/1.4 "Space Mono",monospace;border:1.5px solid var(--line);border-radius:5px;padding:0 4px;vertical-align:2px}
+.wv-ft{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.wv-tip{margin-top:12px}
+/* while typing in a sheet on a touch screen: the sheet sits in the top half, which the keyboard never covers (browsers that never report the keyboard included) */
+.cg-sheet.kb{align-items:flex-start;padding-top:env(safe-area-inset-top)}
+.cg-sheet.kb .cg-sh{max-height:min(50svh,calc(var(--vvh,100svh) - 10px));border-radius:0 0 16px 16px}
+@media (min-width:700px){.cg-sheet.kb .cg-sh{margin-top:16px;border-radius:14px}}

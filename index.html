@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Gann India">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="wrap">
@@ -72,6 +72,11 @@
     </div>
     <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; Auto puts it back, and Reset puts the whole chart back. Search (bottom left) finds any NSE or BSE stock or index; ☆ adds it to the selected watchlist, and the wheel next to Search steps through that list. The pencil opens drawing tools: tap a tool, then tap the chart; drawings are kept for each stock. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
   </section>
+  <!-- Watchlists -->
+  <section class="view" id="v-watch">
+    <div class="section wv" id="wv"><div class="empty">Loading…</div></div>
+  </section>
+
   <section class="view" id="v-scan">
     <div class="section">
       <h2>Cube level scanner</h2>
@@ -122,6 +127,7 @@
 <nav><div class="in">
   <button data-v="indices" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Indices</button>
   <button data-v="chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v3M7 15v6M17 3v6M17 18v3"/><rect x="4.5" y="6" width="5" height="9" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1" fill="currentColor"/></svg>Chart</button>
+  <button data-v="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span class="nl">Watchlist</span><span class="ns">Watch</span></button>
   <button data-v="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>Cubes</button>
   <button data-v="time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Time</button>
   <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
@@ -424,6 +430,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 Promise.all([load(),loadLive()]).then(loadNightly);setInterval(()=>{if(!document.hidden)loadLive()},3*60*1000);setInterval(()=>{if(!document.hidden)load()},5*60*1000);
 </script>
-<script src="chart.js?v=2"></script>
+<script src="chart.js?v=4"></script>
 </body>
 </html>

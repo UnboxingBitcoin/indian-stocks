@@ -132,8 +132,8 @@ function wlToggle(x,on){const L=wl().s,i=L.findIndex(z=>z.key===x.key);if(on==nu
   if(on&&i<0)L.push({sym:x.sym,name:x.name,key:x.key,ex:x.ex});else if(!on&&i>=0)L.splice(i,1);save();stockBar();return on}
 function symRow(x){const on=inWl(x.key);return`<div class="sy-r" data-key="${esc(x.key)}"><button class="sy-go"><span class="sy-s">${esc(x.sym)}</span><span class="sy-n">${esc(x.name)}</span><span class="sy-x">${exLab(x)}</span></button><button class="sy-add${on?" on":""}" aria-label="${on?"Remove from":"Add to"} ${esc(wl().n)}" title="${on?"Remove from":"Add to"} ${esc(wl().n)}">${on?"★":"☆"}</button></div>`}
 function openSearch(pre,adding){
-  // the search box sits at the bottom of the sheet, just above the keyboard; ☆ on a row adds it to the selected watchlist
-  const body=h2el(`<div class="cg-pick sy"><div class="sy-l"></div><div class="sy-f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="pk-q" type="search" placeholder="Search any NSE or BSE stock or index" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search"></div></div>`);
+  // the Search button is in the bottom bar; on phones the sheet opens from the top so the keyboard never covers the box. ☆ on a row adds it to the selected watchlist
+  const body=h2el(`<div class="cg-pick sy"><div class="sy-f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="pk-q" type="search" placeholder="Search any NSE or BSE stock or index" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search"></div><div class="sy-l"></div></div>`);
   sheet(adding?`Add to ${wl().n}`:"Symbol search",body);const inp=body.querySelector("input"),list=body.querySelector(".sy-l");
   const pop=["NIFTY 50","NIFTY BANK","BSE SENSEX","RELIANCE","HDFCBANK","TCS","INFY","SBIN"];
   const draw=()=>{const v=inp.value;if(!SY.rows){list.innerHTML=`<div class="pk-e">${SY.err?"The stock list didn't load. Close this and try again.":"Loading the stock list…"}</div>`;return}
@@ -152,7 +152,7 @@ function openSearch(pre,adding){
 function stockBar(){const st=q("#cg-star");if(!st)return;const on=inWl(S.sym.key);
   st.classList.toggle("on",on);st.textContent=on?"★":"☆";st.setAttribute("aria-label",`${on?"Remove":"Add"} ${S.sym.sym} ${on?"from":"to"} ${wl().n}`);st.title=st.getAttribute("aria-label");
   const b=q("#cg-wlb");if(b)b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span class="lbl">${esc(wl().n)}</span><span class="cg-n">${wl().s.length||""}</span>`;
-  SW.sync()}
+  SW.sync();if(WV.on){wvDraw();wvLoad()}}
 function openWatch(){
   const body=h2el(`<div class="cg-pick wl"><div class="wl-tabs"></div><div class="wl-hd"><input class="wl-name" maxlength="30" aria-label="Watchlist name" enterkeyhint="done"><button class="wl-del">Delete list</button></div><div class="wl-l"></div><div class="wl-ft"><button class="wl-add">＋ Add stocks</button><button class="wl-cur"></button></div><div class="pk-e wl-tip">Swipe the wheel next to Search to step through the selected list.</div></div>`);
   sheet("Watchlists",body,true);
@@ -178,6 +178,39 @@ function openWatch(){
   body.querySelector(".wl-add").onclick=()=>openSearch("",1);
   cur.onclick=()=>{wlToggle(S.sym,true);draw()};
   draw()}
+/* ---------- watchlist screen (its own tab in the bottom menu) ---------- */
+const WV={on:false,qt:{},tm:null,busy:0};
+async function quote(x){// last price and day change from Upstox daily candles: the last few days plus today
+  const k=encodeURIComponent(x.key),t={u:"days",n:1},now=Date.now();
+  const [h,td]=await Promise.all([getJSON(`${UPX}${k}/days/1/${istDate(now)}/${istDate(now-15*864e5)}`).then(j=>rows(j,t)),
+    getJSON(`${UPX}intraday/${k}/days/1`).then(j=>rows(j,t)).catch(()=>[])]);
+  const b=merge(h,td),l=b[b.length-1],p=b[b.length-2];if(!l)throw new Error("no candles");
+  return{px:l.close,ch:p&&p.close?(l.close-p.close)/p.close*100:null,at:Date.now()}}
+function wvPx(x){const v=WV.qt[x.key];if(!v)return`<span class="wv-p">…</span>`;if(v.err)return`<span class="wv-p sub">–</span>`;
+  const c=v.ch==null?"":`<br><span class="chg ${v.ch>=0?"up":"dn"}">${v.ch>=0?"+":""}${v.ch.toFixed(2)}%</span>`;
+  return`<span class="wv-p">${x.ex==="I"?"":"₹"}${fp(v.px)}</span>${c}`}
+function wvDraw(){const el=q("#wv");if(!el)return;const W=wl();
+  el.innerHTML=`<div class="wv-h"><h2>Watchlist</h2><button class="chip wv-edit">Edit lists</button></div>
+<div class="wv-tabs">${S.wls.map((w,i)=>`<button class="chip wv-t${i===S.wlc?" on":""}" data-i="${i}">${esc(w.n)} <span class="wv-c">${w.s.length}</span></button>`).join("")}<button class="chip wv-new" aria-label="New watchlist">＋ New</button></div>
+<div class="wv-l">${W.s.length?W.s.map((x,i)=>`<button class="stock wv-r${x.key===S.sym.key?" cur":""}" data-i="${i}" data-key="${esc(x.key)}"><div class="grow"><div class="sy">${esc(x.sym)}${x.ex==="N"?"":` <span class="wv-x">${exLab(x)}</span>`}</div><div class="nmx">${esc(x.name)}</div></div><div class="px">${wvPx(x)}</div></button>`).join("")
+  :`<div class="empty">${esc(W.n)} is empty. Add stocks below, or tap ☆ on the Chart tab.</div>`}</div>
+<div class="wv-ft"><button class="chip wv-add">＋ Add stocks</button>${W.s.length?`<button class="chip wv-ref" aria-label="Refresh prices">↻ Refresh</button>`:""}</div>
+<div class="sub wv-tip">Tap a stock to open its chart. On the Chart tab, the wheel next to Search steps through this list.</div>`;
+  const t=el.querySelector(".wv-t.on");if(t)t.scrollIntoView({block:"nearest",inline:"nearest"})}
+function wvRow(x){const r=q(`#wv .wv-r[data-key="${CSS.escape(x.key)}"] .px`);if(r)r.innerHTML=wvPx(x)}
+async function wvLoad(force){// fetch prices four at a time; a price stays fresh for a minute
+  const L=wl().s.filter(x=>force||!WV.qt[x.key]||Date.now()-WV.qt[x.key].at>6e4),g=++WV.busy;let i=0;
+  const go=async()=>{while(i<L.length&&g===WV.busy&&WV.on){const x=L[i++];try{WV.qt[x.key]=await quote(x)}catch(e){if(!WV.qt[x.key]||WV.qt[x.key].err)WV.qt[x.key]={err:1,at:Date.now()}}wvRow(x)}};
+  await Promise.all([go(),go(),go(),go()])}
+function wvOpen(){WV.on=true;wvDraw();wvLoad();clearInterval(WV.tm);WV.tm=setInterval(()=>{if(WV.on&&!document.hidden&&marketOpen())wvLoad()},6e4)}
+function wvStop(){WV.on=false;clearInterval(WV.tm);WV.tm=null}
+document.addEventListener("click",e=>{const el=q("#wv");if(!el||!el.contains(e.target))return;
+  const t=e.target.closest(".wv-t");if(t){S.wlc=+t.dataset.i;save();stockBar();wvLoad();return}
+  if(e.target.closest(".wv-new")){S.wls.push({n:`Watchlist ${S.wls.length+1}`,s:[]});S.wlc=S.wls.length-1;save();stockBar();toast("New list added. Tap Edit lists to rename it.");return}
+  if(e.target.closest(".wv-edit")){openWatch();return}
+  if(e.target.closest(".wv-add")){openSearch("",1);return}
+  if(e.target.closest(".wv-ref")){wvLoad(true);return}
+  const r=e.target.closest(".wv-r");if(r){const x=wl().s[+r.dataset.i];if(!x)return;setSym(x);const b=q('nav button[data-v="chart"]');if(b)b.click()}});
 function symHead(){const b=q("#cg-symb");if(!b)return;b.innerHTML=`<b>${esc(S.sym.sym)}</b><span>${esc(S.sym.name)} · ${exLab(S.sym)}</span>`;stockBar()}
 function setSym(x){if(!x||!x.key)return;const same=S.sym.key===x.key;S.sym={sym:x.sym,name:x.name,key:x.key,ex:x.ex};
   S.recent=[S.sym].concat(S.recent.filter(r=>r&&r.key!==x.key)).slice(0,8);save();symHead();if(same&&CH.bars.length)return;
@@ -418,14 +451,25 @@ function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x
   if(x.id==="gann")S.gannP={p:x.p,c:x.c};S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
 function sheet(title,body,wide){closeSheet();const w=document.createElement("div");w.className="cg-sheet";
   w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
-  w.querySelector(".cg-sh-b").append(...[body].flat());w.onclick=e=>{if(e.target===w||e.target.closest(".cg-x"))closeSheet()};
-  document.body.appendChild(w);document.body.classList.add("cg-sheet-on");vvFit();return w}
+  w.querySelector(".cg-sh-b").append(...[body].flat());let downOut=false;w.addEventListener("pointerdown",e=>{downOut=e.target===w});
+  // close on a tap outside only when the finger also went down outside: a sheet that moves under the finger (keyboard opening) must not close
+  w.onclick=e=>{if((e.target===w&&downOut)||e.target.closest(".cg-x"))closeSheet()};
+  document.body.appendChild(w);document.body.classList.add("cg-sheet-on");
+  if(w.querySelector(".pk-q")&&matchMedia("(max-width:699px)").matches)w.classList.add("top");vvFit();return w}
 // keep sheets inside the part of the screen the on-screen keyboard leaves free
 function vvFit(){const w=q(".cg-sheet"),v=window.visualViewport;if(!w)return;
   if(!v){w.style.removeProperty("--vvh");w.style.removeProperty("--vvt");return}
   w.style.setProperty("--vvt",Math.max(0,v.offsetTop)+"px");w.style.setProperty("--vvh",v.height+"px");
   const a=document.activeElement;if(a&&w.contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&v.height<innerHeight*.85)requestAnimationFrame(()=>a.scrollIntoView({block:"nearest"}))}
 if(window.visualViewport){visualViewport.addEventListener("resize",vvFit);visualViewport.addEventListener("scroll",vvFit)}
+// Typing on a touch screen: lift the sheet to the top half, whatever the browser reports about the keyboard.
+// Some Android browsers and app wrappers (WebView) never report the keyboard, so measuring it alone is not enough.
+const isTyping=e=>e&&/^(INPUT|TEXTAREA)$/.test(e.tagName)&&!/^(checkbox|radio|color|range|button|submit)$/.test(e.type);
+const coarse=()=>matchMedia("(pointer:coarse)").matches;
+document.addEventListener("focusin",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w||!isTyping(e.target)||!coarse())return;
+  w.classList.add("kb");const f=e.target;setTimeout(()=>{f.scrollIntoView({block:"nearest"});vvFit()},60);setTimeout(()=>f.scrollIntoView({block:"nearest"}),400)});
+document.addEventListener("focusout",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w)return;
+  setTimeout(()=>{if(!isTyping(document.activeElement)||!w.contains(document.activeElement))w.classList.remove("kb")},400)});
 function closeSheet(){const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on")}
 const h2el=html=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstElementChild};
 const GROUPS=[["gann","Gann"],["over","On the price"],["pane","In their own panel"]];
@@ -791,7 +835,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   const g=CH.gen;try{const b=await upToday(t);if(g!==CH.gen)return;CH.raw=merge(CH.raw,b);CH.bars=built(t);drawAll();header()}catch(e){}
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="India Gann"}
-window.chartView=v=>v==="chart"?open():CH.on&&close();
+window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
 window.chartSymbol=async s=>{try{await loadSyms()}catch(e){}const x=findSym(s);if(x)setSym(x);return!!x};
 window.chartSearch=t=>setTimeout(()=>openSearch(t),300);
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload()};
