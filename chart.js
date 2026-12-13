@@ -292,7 +292,9 @@ function compute(inst,B){const d=DEF(inst.id);inst._r=null;if(!d||!d.calc)return
 function plotData(pl,from=0){const o=[];for(let i=from;i<pl.d.length;i++){const v=pl.d[i],t=tAt(i);
   if(v==null||!isFinite(v))o.push({time:t});else if(pl.t==="hist")o.push({time:t,value:v,color:pl.cs&&pl.cs[i]||"#26a69a"});else o.push({time:t,value:v})}return o}
 function clearInds(){
-  for(const inst of S.inds){(inst._s||[]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});inst._s=null;inst._pane=null}
+  // every series the last build made (CH.indS) plus any still listed, so an indicator taken out of the list leaves the chart too
+  new Set([...(CH.indS||[]),...S.inds.flatMap(x=>x._s||[])]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});CH.indS=[];
+  for(const inst of S.inds){inst._s=null;inst._pane=null}
   if(CH.gp&&CH.gpOn){try{CH.gpOn.detachPrimitive(CH.gp)}catch(e){}CH.gpOn=null}
   try{while(CH.chart.panes().length>1)CH.chart.removePane(CH.chart.panes().length-1)}catch(e){}}
 function buildInds(keep=true){// (re)create every indicator's series and panels, keeping the view where it was
@@ -316,7 +318,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
     if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:!inst.sc,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!inst.inv,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     inst._s=ser}
-  CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
+  CH.indS=S.inds.flatMap(x=>x._s||[]);CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
   attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false);paneSc()}
 // indicator panels keep the price scale the user dragged them to (saved with the indicator); a double tap on that scale, or Reset, goes back to the default
 function paneSc(){if(!CH.chart)return;for(const inst of S.inds){if(!inst._pane||!inst._s||!inst.sc)continue;
@@ -505,7 +507,9 @@ function addInd(id){const d=DEF(id);if(!d)return;
   const inst={u:uid++,id};if(id==="gann"&&S.gannP){inst.p={...S.gannP.p};inst.c=S.gannP.c&&[...S.gannP.c]}
   S.inds.push(inst);changed(id);return inst}
 function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x=S.inds[i];
-  if(x.id==="gann")S.gannP={p:x.p,c:x.c};S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
+  if(x.id==="gann")S.gannP={p:x.p,c:x.c};
+  // take its lines off the chart first: the rebuild only clears indicators that are still in the list
+  if(CH.chart)(x._s||[]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});x._s=null;x._pane=null;S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
 function sheet(title,body,wide){closeSheet();const w=document.createElement("div");w.className="cg-sheet";
   w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
   w.querySelector(".cg-sh-b").append(...[body].flat());let downOut=false;w.addEventListener("pointerdown",e=>{downOut=e.target===w});
@@ -658,7 +662,7 @@ function syncAuto(){if(!CH.chart)return;
 function buzz(){try{if(navigator.vibrate&&navigator.vibrate(8))return;if(!IOS)return;
   const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");l.appendChild(i);
   l.setAttribute("aria-hidden","true");l.style.cssText="position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0";document.body.appendChild(l);l.click();l.remove()}catch(e){}}
-// a soft tick on each wheel step, at 20% volume (the user's ask). Web Audio only starts after a tap, so the first touch wakes it.
+// a soft tick on each wheel step, at 5% volume (the user asked for 20%, then a quarter of that). Web Audio only starts after a tap, so the first touch wakes it.
 // "ambient" lets the tick mix with any music playing, and the phone's silent switch still mutes it.
 const AU={c:null,b:null};
 function tickInit(){try{if(!AU.c){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}AU.c=new C()}
@@ -667,7 +671,7 @@ function tickInit(){try{if(!AU.c){const C=window.AudioContext||window.webkitAudi
 function tick(){const c=AU.c;if(!c||c.state!=="running")return;try{
   if(!AU.b){const n=Math.ceil(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
     for(let i=0;i<n;i++){const x=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*x)*.7+(Math.random()*2-1)*.3)*Math.exp(-x*320)}AU.b=b}
-  const s=c.createBufferSource(),g=c.createGain();g.gain.value=.2;s.buffer=AU.b;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
+  const s=c.createBufferSource(),g=c.createGain();g.gain.value=.05;s.buffer=AU.b;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
 let OV=null;// the wheel whose big rolling list is over the chart
 // the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
