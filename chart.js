@@ -26,6 +26,7 @@ const MAX_BARS=20000;
 const S={tf:"1d",type:"candles",log:false,inv:false,inds:null,gannP:null,sym:null,recent:[],wls:null,wlc:0};
 let saved={};try{saved=JSON.parse(localStorage.getItem("ig-chart")||"{}")}catch(e){}
 Object.assign(S,saved);
+function norm(){
 if(!S.sym||!S.sym.key)S.sym={...DEF_SYM};
 if(!Array.isArray(S.recent))S.recent=[];
 // watchlists: [{n:name,s:[{sym,name,key,ex}]}], wlc = the selected one
@@ -33,7 +34,10 @@ if(!Array.isArray(S.wls)||!S.wls.length)S.wls=[{n:"Watchlist 1",s:[]}];
 S.wls.forEach(w=>{if(!Array.isArray(w.s))w.s=[];w.n=String(w.n||"Watchlist")});
 if(!(S.wlc>=0&&S.wlc<S.wls.length))S.wlc=0;
 if(!Array.isArray(S.inds))S.inds=[{u:1,id:"vol"},{u:2,id:"gann"}];
-const save=()=>{try{localStorage.setItem("ig-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}};
+if(!Array.isArray(S.fav)||!S.fav.length)S.fav=FAV0.slice();
+if(!Array.isArray(S.cust))S.cust=[]}
+norm();
+const save=()=>{try{localStorage.setItem("ig-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}if(window.igSync)igSync.touch()};
 
 const CH={chart:null,main:null,lock:[],bars:[],src:"",ws:null,poll:null,loading:false,done:false,gen:0,day:null};
 window.CH=CH;
@@ -622,7 +626,8 @@ function openMore(){
 <div class="mo-g">Price column</div><div class="mo-row"><button class="mo-c" data-a="auto" id="cg-auto">Auto</button><button class="mo-c${S.log?" on":""}" data-a="log">Log</button><button class="mo-c${S.inv?" on":""}" data-a="inv">Invert</button></div>
 <div class="mo-g">Gann</div><div class="mo-list"><button data-a="cubes">Cubes and Squares settings</button></div>
 <div class="mo-g">Stocks</div><div class="mo-list"><button data-a="find">Search stocks</button><button data-a="star"></button><button data-a="wl">Watchlists</button></div>
-<div class="mo-g">Timeframe</div><div class="mo-list"><button data-a="iv">All intervals and favourites</button></div></div>`);
+<div class="mo-g">Timeframe</div><div class="mo-list"><button data-a="iv">All intervals and favourites</button></div>
+<div class="mo-g">Account</div><div class="mo-list"><button data-a="nostr">${window.igSync?esc(igSync.label()):"Nostr sign-in"}</button></div></div>`);
   sheet("Chart",body);syncAuto();
   const star=()=>{const b=body.querySelector('[data-a="star"]'),on=inWl(S.sym.key);b.textContent=on?`★ Remove ${S.sym.sym} from ${wl().n}`:`☆ Add ${S.sym.sym} to ${wl().n}`};star();
   body.onclick=e=>{const t=e.target.closest("[data-ty]");
@@ -635,7 +640,8 @@ function openMore(){
     else if(a==="find")openSearch();
     else if(a==="star"){const on=wlToggle(S.sym);toast(on?`Added ${S.sym.sym} to ${wl().n}`:`Removed ${S.sym.sym} from ${wl().n}`);star()}
     else if(a==="wl")openWatch();
-    else if(a==="iv")openIntervals()}}
+    else if(a==="iv")openIntervals()
+    else if(a==="nostr"&&window.igSync)igSync.open()}}
 
 /* ---------- full screen ---------- */
 function setFull(on,fromPop){const card=q("#cg-card");if(!card)return;const was=card.classList.contains("full");if(was===on)return;
@@ -666,7 +672,7 @@ function loadDraw(){D.list=[];D.sel=null;D.pend=null;try{D.list=JSON.parse(local
 loadDraw();
 try{Object.assign(D,{hide:!!S.dHide,magnet:!!S.dMag})}catch(e){}
 // every saved change goes on the undo list (for this stock, until the page is reloaded)
-const dstore=()=>{try{const k="ig-draw:"+S.sym.key;if(D.list.length)localStorage.setItem(k,JSON.stringify(D.list));else localStorage.removeItem(k)}catch(e){}};
+const dstore=()=>{try{const k="ig-draw:"+S.sym.key;if(D.list.length)localStorage.setItem(k,JSON.stringify(D.list));else localStorage.removeItem(k)}catch(e){}if(window.igSync)igSync.touchD(S.sym.key)};
 const dsave=()=>{const cur=JSON.stringify(D.list);if(cur!==D.last){D.past.push(D.last);if(D.past.length>100)D.past.shift();D.fut=[];D.last=cur}dstore();histUI()};
 function histUI(){const u=q("#cg-undo"),r=q("#cg-redo");if(u)u.disabled=!(D.past&&D.past.length);if(r)r.disabled=!(D.fut&&D.fut.length)}
 function dHist(d){const from=d<0?D.past:D.fut,to=d<0?D.fut:D.past;if(!from||!from.length)return;to.push(D.last);D.last=from.pop();
@@ -866,6 +872,13 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   const g=CH.gen;try{const b=await upToday(t);if(g!==CH.gen)return;CH.raw=merge(CH.raw,b);CH.bars=built(t);drawAll();header()}catch(e){}
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="India Gann"}
+// for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
+window.IG={S,save,toast,sheet,closeSheet,h2el,esc,
+  apply(w,key){if(w==="d"){if(key===S.sym.key&&CH.chart)loadDraw();return}
+    const tf0=window.IG._tf;norm();
+    if(CH.chart){if(tf0&&tf0!==S.tf){CH.keep=null;toolbar();reload()}
+      else{mainSeries();drawAll();buildInds(false);gannAttach();CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});legend();toolbar()}}
+    stockBar();if(WV.on){wvDraw();wvLoad()}}};
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
 window.chartSymbol=async s=>{try{await loadSyms()}catch(e){}const x=findSym(s);if(x)setSym(x);return!!x};
 window.chartSearch=t=>setTimeout(()=>openSearch(t),300);
