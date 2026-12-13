@@ -175,7 +175,9 @@ body.wide #msg{display:none}
 .cg-status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--muted);font-size:14px;z-index:4;pointer-events:none}
 .cg-latest{position:absolute;right:76px;bottom:40px;z-index:3;width:30px;height:30px;border-radius:7px;background:var(--card);border:1px solid var(--tv-line);box-shadow:0 2px 6px rgba(0,0,0,.15);color:var(--ink);display:none;align-items:center;justify-content:center}
 .cg-latest.on{display:flex}.cg-latest svg{width:16px;height:16px}
-.cg-card.full{position:fixed;inset:0;z-index:40;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.cg-card.full{position:fixed;inset:0;z-index:40;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);height:100vh;height:100dvh}
+/* full screen: the bottom pills sit just above the iPhone home bar, with no empty strip under them (user, Dec 13) */
+.cg-card.full .cg-tvb{padding-bottom:max(6px,calc(env(safe-area-inset-bottom) - 16px))}
 .cg-card.full .cg-plot{flex:1;min-height:0}
 .cg-card.full #cg-chart{height:100%}
 body.chart-full{overflow:hidden}

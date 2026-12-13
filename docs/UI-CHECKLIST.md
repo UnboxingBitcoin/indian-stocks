@@ -35,6 +35,8 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 17a. **The timeframe wheel turns slower than the finger on phones** (raised Dec 13, too fast on iPhone): 40% slower on iPhone and iPad, 20% slower on Android, normal speed with a mouse. The stock wheel keeps its speed.
 17b. **Auto leaves space above and below the candles**: the price pane keeps 18% empty at the top and 26% at the bottom, with volume in the bottom 16%, so candles never touch the edges or the volume bars.
 17c. **Zoom and the price column are 40% faster than the chart library's own** (raised Dec 13, too slow on phone): pinch zoom, mouse-wheel zoom and dragging up or down on the price column, in every mode, by touch or mouse. Done by two small patches in the vendored library that read `self.__lwcZoom` and `self.__lwcScale` (both 1.4), the same as on Crypto Gann. If the library is ever updated, re-apply the patches.
+17d. **A watchlist button (TradingView's list icon) is the first icon in the right pill**, before the pencil, and opens all watchlists (raised Dec 13). The ticker at the top still opens them too.
+17e. **Full screen has no empty strip at the bottom** (raised Dec 13, iPhone): the card pads only the top and sides for the phone's safe area, and the bottom pills sit just above the iPhone home bar (safe area minus 16 px, at least 6 px).
 17. **Haptic tick on each wheel step.** Android: vibration. iPhone: works on iOS 18 or later in Safari, mainly when the finger lands or lifts, because iPhone only allows it on a real tap. iPad: no web haptics at all, because iPads have no vibration motor.
 
 ### Stocks and watchlists (India only)
