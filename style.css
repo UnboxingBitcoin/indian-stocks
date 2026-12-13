@@ -177,7 +177,7 @@ body.wide #msg{display:none}
 .cg-latest.on{display:flex}.cg-latest svg{width:16px;height:16px}
 .cg-card.full{position:fixed;inset:0;z-index:40;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);height:100vh;height:100dvh}
 /* full screen: the bottom pills sit just above the iPhone home bar, with no empty strip under them (user, Dec 13) */
-.cg-card.full .cg-tvb{padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
+
 .cg-card.full .cg-plot{flex:1;min-height:0}
 .cg-card.full #cg-chart{height:100%}
 body.chart-full{overflow:hidden}
@@ -514,3 +514,8 @@ body[data-v=chart] #cg-chart{height:calc(clamp(320px,calc(100svh - 232px),900px)
 html[data-theme=noir] .cg-sc button.on{color:#000}
 .cg-sc button:hover{background:var(--tv-hov)}.cg-sc button.on:hover{background:var(--tv)}
 @media (max-width:400px){.cg-sc button{padding:0 6px;font-size:11.5px}}
+
+/* more room around the bottom pills so the timeframe wheel is easy to swipe (Dec 13, same values as Crypto Gann) */
+.cg-tvb{padding-top:8px;padding-bottom:18px}
+.cg-tvb .cg-wheel{height:54px}
+.cg-card.full .cg-tvb{padding-bottom:max(18px,calc(env(safe-area-inset-bottom) + 8px))}
