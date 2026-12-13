@@ -845,7 +845,56 @@ function create(){
   q("#cg-undo").onclick=()=>dHist(-1);q("#cg-redo").onclick=()=>dHist(1);
   q("#cg-star").onclick=()=>{const on=wlToggle(S.sym);toast(on?`Added ${S.sym.sym} to ${wl().n}`:`Removed ${S.sym.sym} from ${wl().n}`)};
   symHead();loadSyms().catch(()=>{});
-  toolbar();initDraw()}
+  toolbar();initDraw();fastGestures(el)}
+// Faster gestures (user, Dec 13): pinch zoom, mouse-wheel zoom and dragging the price column run 40% faster than the chart library's own.
+// We handle those three ourselves and keep everything else (scroll, drawings, indicator panels) with the library.
+const FAST=1.4,PINCH=0.72*FAST;// the library's pinch zooms by about (finger spread)^0.72; ours by 1.4 times that
+function fastGestures(el){
+  const ts=()=>CH.chart.timeScale(),plotW=()=>ts().width(),h0=()=>CH.chart.paneSize(0).height;
+  const busy=()=>!!(D.drag||D.tool);
+  // keep the bar under the anchor x fixed while the spacing changes
+  const zoomTo=(r0,anchorL,x,w1)=>{const W=plotW();if(!W)return;w1=Math.max(5,Math.min(CH.bars.length*4+200,w1));const from=anchorL-(x/W)*w1;ts().setVisibleLogicalRange({from,to:from+w1})};
+  /* pinch: two fingers spread or squeeze; the distance ratio is raised to the 1.4th power */
+  let P=null;
+  const pts=e=>{const r=el.getBoundingClientRect(),a=e.touches[0],b=e.touches[1];return{d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),x:(a.clientX+b.clientX)/2-r.left}};
+  el.addEventListener("touchstart",e=>{if(e.touches.length<2||busy())return;const m=pts(e),r=ts().getVisibleLogicalRange();if(!r||m.x>plotW())return;
+    P={d0:Math.max(10,m.d),w0:r.to-r.from,aL:ts().coordinateToLogical(m.x)??(r.from+(r.to-r.from)*m.x/plotW())};e.stopPropagation()},{capture:true,passive:true});
+  el.addEventListener("touchmove",e=>{if(!P)return;e.stopPropagation();e.preventDefault();if(e.touches.length<2)return;const m=pts(e);
+    zoomTo(null,P.aL,Math.min(plotW(),Math.max(0,m.x)),P.w0/Math.pow(m.d/P.d0,PINCH))},{capture:true,passive:false});
+  const pend=e=>{if(P&&e.touches.length<2)P=null};
+  el.addEventListener("touchend",pend,{capture:true});el.addEventListener("touchcancel",pend,{capture:true});
+  /* mouse wheel / trackpad zoom over the plot */
+  el.addEventListener("wheel",e=>{if(busy())return;const r0=el.getBoundingClientRect(),x=e.clientX-r0.left;if(x>plotW())return;
+    let dy=e.deltaY,dx=e.deltaX;if(e.deltaMode===1){dy*=32;dx*=32}if(Math.abs(dx)>Math.abs(dy)||!dy)return;
+    const r=ts().getVisibleLogicalRange();if(!r)return;e.preventDefault();e.stopPropagation();
+    // the library changes bar spacing by (dy/100)/10 per notch; we do 1.4 times that
+    const f=1+Math.max(-.9,Math.min(.9,FAST*(-dy/100)/10)),aL=ts().coordinateToLogical(x)??r.from;zoomTo(null,aL,x,(r.to-r.from)/f);
+    setTimeout(()=>{syncAuto();legend()},30)},{capture:true,passive:false});
+  /* drag up or down on the price column of the price panel */
+  let G=null,lastTap=0;
+  const onAxis=(cx,cy)=>{const r=el.getBoundingClientRect(),x=cx-r.left,y=cy-r.top;return x>plotW()&&x<r.width&&y>=0&&y<h0()};
+  const L10=v=>Math.log10(Math.max(1e-9,v)),P10=v=>Math.pow(10,v);
+  const gStart=(cx,cy)=>{if(S.log)return false;// Log mode keeps the library's own drag (its range setter doesn't take prices in Log mode)
+    const ps=CH.chart.priceScale("right",0),vr=ps.getVisibleRange();if(!vr||!CH.main)return false;
+    const lo=Math.min(vr.from,vr.to),hi=Math.max(vr.from,vr.to),lg=!!S.log&&lo>0;
+    const a=lg?L10(lo):lo,b=lg?L10(hi):hi;const yl=cy-el.getBoundingClientRect().top;G={y0:cy,c:(a+b)/2,half:(b-a)/2,lg,h:h0(),p0:Math.max(1,h0()-yl),moved:false};return true};
+  const gMove=cy=>{if(!G)return;const dy=(cy-G.y0)*FAST;if(Math.abs(cy-G.y0)>2)G.moved=true;if(!G.moved)return;
+    // same rule as the library (drag down = squeeze the candles), only 1.4x the distance
+    // library rule: (p0+k)/(p0-dy+k), p0 = press height above the panel bottom, k = 20% of the panel
+    const k=(G.h-1)*.2,p=Math.max(-k+5,G.p0-dy),coeff=Math.max(.02,Math.min(50,(G.p0+k)/(p+k))),hf=G.half*coeff;
+    const a=G.c-hf,b=G.c+hf,ps=CH.chart.priceScale("right",0);
+    try{ps.setVisibleRange(G.lg?{from:P10(a),to:P10(b)}:{from:a,to:b})}catch(e){}syncAuto()};
+  const gEnd=()=>{if(!G)return;const m=G.moved;G=null;
+    if(!m){const n=Date.now();if(n-lastTap<350){CH.chart.priceScale("right",0).applyOptions({autoScale:true});lastTap=0}else lastTap=n}
+    syncAuto();legend()};
+  el.addEventListener("mousedown",e=>{if(e.button!==0||busy()||!onAxis(e.clientX,e.clientY))return;if(!gStart(e.clientX,e.clientY))return;e.stopPropagation();e.preventDefault();
+    const mv=ev=>gMove(ev.clientY),up=()=>{document.removeEventListener("mousemove",mv);document.removeEventListener("mouseup",up);gEnd()};
+    document.addEventListener("mousemove",mv);document.addEventListener("mouseup",up)},{capture:true});
+  el.addEventListener("touchstart",e=>{if(e.touches.length!==1||busy())return;const t=e.touches[0];if(!onAxis(t.clientX,t.clientY))return;if(!gStart(t.clientX,t.clientY))return;e.stopPropagation()},{capture:true,passive:true});
+  el.addEventListener("touchmove",e=>{if(!G||P)return;e.stopPropagation();e.preventDefault();gMove(e.touches[0].clientY)},{capture:true,passive:false});
+  const tend=e=>{if(!G||P)return;e.stopPropagation();gEnd()};
+  el.addEventListener("touchend",tend,{capture:true});el.addEventListener("touchcancel",tend,{capture:true});
+  el.addEventListener("dblclick",e=>{if(onAxis(e.clientX,e.clientY))e.stopPropagation()},{capture:true})}
 function status(t){const s=q("#cg-status");if(!s)return;s.textContent=t||"";s.style.display=t?"flex":"none"}
 async function reload(){
   const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;status("Loading "+S.sym.sym+" candles…");
