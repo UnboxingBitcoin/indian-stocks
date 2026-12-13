@@ -151,10 +151,9 @@ function openSearch(pre,adding){
 /* ---------- watchlists ---------- */
 function stockBar(){const st=q("#cg-star");if(!st)return;const on=inWl(S.sym.key);
   st.classList.toggle("on",on);st.textContent=on?"★":"☆";st.setAttribute("aria-label",`${on?"Remove":"Add"} ${S.sym.sym} ${on?"from":"to"} ${wl().n}`);st.title=st.getAttribute("aria-label");
-  const b=q("#cg-wlb");if(b)b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span class="lbl">${esc(wl().n)}</span><span class="cg-n">${wl().s.length||""}</span>`;
   SW.sync();if(WV.on){wvDraw();wvLoad()}}
 function openWatch(){
-  const body=h2el(`<div class="cg-pick wl"><div class="wl-tabs"></div><div class="wl-hd"><input class="wl-name" maxlength="30" aria-label="Watchlist name" enterkeyhint="done"><button class="wl-del">Delete list</button></div><div class="wl-l"></div><div class="wl-ft"><button class="wl-add">＋ Add stocks</button><button class="wl-cur"></button></div><div class="pk-e wl-tip">Swipe the wheel next to Search to step through the selected list.</div></div>`);
+  const body=h2el(`<div class="cg-pick wl"><div class="wl-tabs"></div><div class="wl-hd"><input class="wl-name" maxlength="30" aria-label="Watchlist name" enterkeyhint="done"><button class="wl-del">Delete list</button></div><div class="wl-l"></div><div class="wl-ft"><button class="wl-add">＋ Add stocks</button><button class="wl-cur"></button></div><div class="pk-e wl-tip">Swipe the stock name at the bottom left of the chart to step through the selected list.</div></div>`);
   sheet("Watchlists",body,true);
   const tabs=body.querySelector(".wl-tabs"),nm=body.querySelector(".wl-name"),del=body.querySelector(".wl-del"),list=body.querySelector(".wl-l"),cur=body.querySelector(".wl-cur");
   const draw=()=>{const W=wl();
@@ -195,7 +194,7 @@ function wvDraw(){const el=q("#wv");if(!el)return;const W=wl();
 <div class="wv-l">${W.s.length?W.s.map((x,i)=>`<button class="stock wv-r${x.key===S.sym.key?" cur":""}" data-i="${i}" data-key="${esc(x.key)}"><div class="grow"><div class="sy">${esc(x.sym)}${x.ex==="N"?"":` <span class="wv-x">${exLab(x)}</span>`}</div><div class="nmx">${esc(x.name)}</div></div><div class="px">${wvPx(x)}</div></button>`).join("")
   :`<div class="empty">${esc(W.n)} is empty. Add stocks below, or tap ☆ on the Chart tab.</div>`}</div>
 <div class="wv-ft"><button class="chip wv-add">＋ Add stocks</button>${W.s.length?`<button class="chip wv-ref" aria-label="Refresh prices">↻ Refresh</button>`:""}</div>
-<div class="sub wv-tip">Tap a stock to open its chart. On the Chart tab, the wheel next to Search steps through this list.</div>`;
+<div class="sub wv-tip">Tap a stock to open its chart. On the Chart tab, swipe the stock name at the bottom left to step through this list.</div>`;
   const t=el.querySelector(".wv-t.on");if(t)t.scrollIntoView({block:"nearest",inline:"nearest"})}
 function wvRow(x){const r=q(`#wv .wv-r[data-key="${CSS.escape(x.key)}"] .px`);if(r)r.innerHTML=wvPx(x)}
 async function wvLoad(force){// fetch prices four at a time; a price stays fresh for a minute
@@ -211,7 +210,13 @@ document.addEventListener("click",e=>{const el=q("#wv");if(!el||!el.contains(e.t
   if(e.target.closest(".wv-add")){openSearch("",1);return}
   if(e.target.closest(".wv-ref")){wvLoad(true);return}
   const r=e.target.closest(".wv-r");if(r){const x=wl().s[+r.dataset.i];if(!x)return;setSym(x);const b=q('nav button[data-v="chart"]');if(b)b.click()}});
-function symHead(){const b=q("#cg-symb");if(!b)return;b.innerHTML=`<b>${esc(S.sym.sym)}</b><span>${esc(S.sym.name)} · ${exLab(S.sym)}</span>`;stockBar()}
+// top ticker like TradingView's: a round badge, the full name, then price and day change; tapping it opens the watchlists
+const BADGE=["#f7931a","#2962ff","#089981","#9c27b0","#e91e63","#00897b","#ff6d00","#5d4037"];
+function badge(x){const t=(x.sym||"?").replace(/[^A-Z0-9]/gi,"");let h=0;for(const c of x.key||t)h=(h*31+c.charCodeAt(0))>>>0;
+  return{t:(t.slice(0,1)||"?").toUpperCase(),c:BADGE[h%BADGE.length]}}
+function symHead(){const b=q("#cg-symb");if(!b)return;b.innerHTML=`<b>${esc(S.sym.name||S.sym.sym)}</b>`;
+  const g=badge(S.sym);["#cg-badge","#cg-badge2"].forEach(id=>{const e=q(id);if(e){e.textContent=g.t;e.style.background=g.c}});
+  q("#cg-tick").setAttribute("aria-label",`${S.sym.name||S.sym.sym}: open watchlists`);stockBar()}
 function setSym(x){if(!x||!x.key)return;const same=S.sym.key===x.key;S.sym={sym:x.sym,name:x.name,key:x.key,ex:x.ex};
   S.recent=[S.sym].concat(S.recent.filter(r=>r&&r.key!==x.key)).slice(0,8);save();symHead();if(same&&CH.bars.length)return;
   loadDraw();CH.day=null;if(CH.chart){CH.keep=null;CH.chart.priceScale("right",0).applyOptions({autoScale:true});reload()}}
@@ -432,7 +437,9 @@ function legend(p){
     const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=(top+4)+"px";d.innerHTML=indRow(inst,i);plot.appendChild(d)}}
 function header(){const el=q("#cg-px");if(!el||!CH.bars.length)return;const b=CH.bars[CH.bars.length-1],D=CH.day;
   const c=D&&D.prev?D.close/D.prev-1:null,when=D&&D.date===istDate(Date.now())?"Change today":"Change on the last trading day";
-  el.innerHTML=`<span class="p">${fp(D?D.close:b.close)}</span>${c!=null?`<span class="c ${c>=0?"u":"d"}" title="${when}">${c>=0?"+":""}${(c*100).toFixed(2)}%</span>`:""}`;
+  const ab=D&&D.prev?D.close-D.prev:null;
+  el.className="cg-px "+(c==null?"":c>=0?"u":"d");
+  el.innerHTML=`<span class="p">${fp(D?D.close:b.close)}</span>${c!=null?`<span class="c" title="${when}"><span class="ca">${ab>=0?"+":"−"}${fp(Math.abs(ab))} (</span>${c>=0?"+":"−"}${Math.abs(c*100).toFixed(2)}%<span class="ca">)</span></span>`:""}`;
   document.title=CH.on?`${fp(D?D.close:b.close)} ${S.sym.sym} · India Gann`:"India Gann"}
 q("#cg-card")&&q("#cg-card").addEventListener("click",e=>{const s=e.target.closest("[data-set]"),d=e.target.closest("[data-del]");
   if(s){e.stopPropagation();openSettings(+s.dataset.set)}else if(d){e.stopPropagation();removeInd(+d.dataset.del)}});
@@ -530,7 +537,7 @@ function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Int
   const draw=()=>{const all=allTfs();
     body.innerHTML=`<div class="iv-add"><div class="iv-at">Add custom interval</div><div class="iv-f"><input id="cg-ivn" type="number" inputmode="numeric" min="1" max="${UNITS[un][3]}" step="1" placeholder="Number" value="${esc(nv)}" aria-label="Number">
       <select id="cg-ivu" aria-label="Unit">${Object.entries(UNITS).map(([u,U])=>`<option value="${u}"${u===un?" selected":""}>${U[0].toLowerCase()}</option>`).join("")}</select><button class="iv-ab" data-addiv="1">Add</button></div><div class="iv-err" id="cg-iverr"></div></div>
-      <div class="iv-tip">Tap an interval to use it. Tap the star to keep it on the timeframe bar.</div>`
+      <div class="iv-tip">Tap an interval to use it. Tap the star to keep it on the timeframe wheel. Add your own interval above.</div>`
     +TGR.map(([g,f])=>{const ts=all.filter(f);return`<div class="st-g">${g}</div>`+ts.map(t=>{const fav=S.fav.includes(t.k);
     return`<div class="iv-r${t.k===S.tf?" on":""}${t.k===fresh?" new":""}"><button class="iv-n" data-go="${t.k}">${t.l}<span>${ivName(t)}${t.c?" · custom":""}</span></button>${t.c?`<button class="iv-x" data-delk="${t.k}" aria-label="Delete ${ivName(t)}">✕</button>`:""}<button class="iv-s${fav?" on":""}" data-star="${t.k}" aria-label="${fav?"Remove from":"Add to"} the timeframe bar" aria-pressed="${fav}">${fav?"★":"☆"}</button></div>`}).join("")}).join("");
     const ni=q("#cg-ivn"),us=q("#cg-ivu");ni.oninput=()=>nv=ni.value;us.onchange=()=>{un=us.value;ni.max=UNITS[un][3]};
@@ -540,7 +547,7 @@ function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Int
     if(!n||n<1||n>U[3]){err.textContent=`Type a whole number from 1 to ${U[3]}.`;return}
     const k=n+u,have=allTfs().find(t=>t.k===k);
     if(have){fresh=k;nv="";draw();q("#cg-iverr").textContent=`${have.l} is already in the list.`;return}
-    S.cust.push(k);save();fresh=k;nv="";draw();q("#cg-iverr").textContent=`${mkTf(k).l} added. Tap its star to put it on the timeframe bar.`};
+    S.cust.push(k);save();fresh=k;nv="";draw();q("#cg-iverr").textContent=`${mkTf(k).l} added. Tap its star to put it on the timeframe wheel.`};
   draw();
   body.onclick=e=>{const a=e.target.closest("[data-go]"),b=e.target.closest("[data-star]"),x=e.target.closest("[data-delk]");
     if(e.target.closest("[data-addiv]"))add();
@@ -553,7 +560,7 @@ function ivName(t){const n=parseInt(t.k),u=t.k.replace(/\d+/,"");
 function syncAuto(){if(!CH.chart)return;
   (CH.lock||[]).forEach(i=>{try{const ps=CH.chart.priceScale("right",i);if(!ps.options().autoScale)ps.applyOptions({autoScale:true})}catch(e){}});
   if(CH.main&&CH.bars.length){const h=CH.chart.paneSize(0).height,p=CH.main.coordinateToPrice(h/2);// safety net: never leave the candles off the scale
-    if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale;q("#cg-auto").classList.toggle("on",!!a)}
+    if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale,ab=q("#cg-auto");if(ab)ab.classList.toggle("on",!!a)}
 // timeframe wheel: swipe up or down (or use the mouse wheel / arrow keys) to step through the starred timeframes, like TradingView's phone app
 // wheels: swipe up or down (or use the mouse wheel / arrow keys) to step through a list, like TradingView's phone app.
 // TW steps through the starred timeframes, SW through the stocks of the selected watchlist. Both loop.
@@ -561,7 +568,7 @@ function buzz(){// a light tick on each step: vibration on Android; on iPhone (i
   try{if(navigator.vibrate&&navigator.vibrate(8))return;const l=q(".wh-hap");if(l)l.click()}catch(e){}}
 let OV=null;// the wheel whose big rolling list is over the chart
 function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k), empty() when the list is empty
-  const W={list:[],i:0,off:0,row:16,o};
+  const W={list:[],i:0,off:0,row:o.row||16,o};
   const mod=n=>{const L=W.list.length;return L?((n%L)+L)%L:0};
   W.draw=()=>{const w=q(sel);if(!w)return;const L=W.list,has=L.includes(o.cur());w.classList.toggle("away",!has&&L.length>0);w.classList.toggle("none",!L.length);
     w.querySelector(".wh-in").innerHTML=!L.length?`<div class="wh-r on">${esc(o.blank||"")}</div>`:[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[mod(W.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*W.row+W.off}px)">${k?esc(o.lab(k)):""}</div>`}).join("");
@@ -591,31 +598,41 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
       else if((e.key==="Enter"||e.key===" ")&&!W.list.length&&o.empty){e.preventDefault();o.empty()}})};
   return W}
 const TW=mkWheel("#cg-wheel",{keys:()=>allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf).map(t=>t.k),
-  lab:k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""},cur:()=>S.tf,set:k=>setTf(k)});
-const SW=mkWheel("#cg-swheel",{keys:()=>wl().s.map(x=>x.key),lab:k=>{const x=wl().s.find(z=>z.key===k);return x?x.sym:""},
-  cur:()=>S.sym.key,set:k=>{const x=wl().s.find(z=>z.key===k);if(x)setSym(x)},empty:()=>openWatch(),blank:"＋",wide:1});
+  lab:k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""},cur:()=>S.tf,set:k=>setTf(k),tap:()=>openIntervals(),row:19});
+const swList=()=>{const L=wl().s;return L.some(x=>x.key===S.sym.key)?L:[S.sym].concat(L)};
+const SW=mkWheel("#cg-swheel",{keys:()=>swList().map(x=>x.key),lab:k=>{const x=swList().find(z=>z.key===k);return x?x.sym:""},
+  cur:()=>S.sym.key,set:k=>{const x=swList().find(z=>z.key===k);if(x)setSym(x)},tap:()=>openSearch(),row:19,wide:1});
 function toolbar(){
-  // the bar shows your starred intervals (and the one in use); the ▾ button lists them all
-  const shown=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);
-  q("#cg-tf").innerHTML=shown.map(t=>`<button data-k="${t.k}" class="${t.k===S.tf?"on":""}${S.fav.includes(t.k)?"":" tmp"}">${t.l}</button>`).join("")
-    +`<button class="tf-more" id="cg-tfm" aria-label="All intervals" title="All intervals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
-  q("#cg-tf").querySelectorAll("button[data-k]").forEach(b=>b.onclick=()=>setTf(b.dataset.k));
-  q("#cg-tfm").onclick=openIntervals;
+  // bottom bar, like TradingView's phone app: one pill with the stock and timeframe wheels, one with drawing tools, indicators and more. Cubes and Reset sit in the top row; undo and redo under the drawing tools
   TW.sync();
-  {const w=q("#cg-tf"),on=w.querySelector("button.on");if(on&&w.scrollWidth>w.clientWidth){const r=on.offsetLeft+on.offsetWidth+30-w.clientWidth;if(r>w.scrollLeft||on.offsetLeft<w.scrollLeft)w.scrollLeft=Math.max(0,r)}}
-  const ty=q("#cg-type");ty.innerHTML=TYPES.map(([k,n])=>`<option value="${k}" ${k===S.type?"selected":""}>${n}</option>`).join("");
-  ty.onchange=()=>{const v=snapView();S.type=ty.value;save();mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))};
   const n=S.inds.filter(x=>x.id!=="vol"&&x.id!=="gann").length;q("#cg-n").textContent=n?n:"";
   q("#cg-fx").onclick=openPicker;
-  const g=S.inds.find(x=>x.id==="gann"&&!x.hide);q("#cg-gann").classList.toggle("on",!!g);
-  q("#cg-gann").onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")};
-  // switching Log or Invert refits the price column (a stretched column can't carry over into log)
-  const sc=()=>{CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});syncAuto();legend()};
-  q("#cg-log").classList.toggle("on",!!S.log);q("#cg-log").onclick=()=>{S.log=!S.log;save();toolbar();sc()};
-  q("#cg-inv").classList.toggle("on",!!S.inv);q("#cg-inv").onclick=()=>{S.inv=!S.inv;save();toolbar();sc()};
-  q("#cg-auto").onclick=()=>{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()};
-  q("#cg-reset").onclick=resetView;
+  const g=S.inds.find(x=>x.id==="gann"&&!x.hide);q("#cg-gann").classList.toggle("on",!!g);q("#cg-gann").setAttribute("aria-pressed",g?"true":"false");
+  q("#cg-gann").onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide){removeInd(x.u);toast("Cubes off")}else{addInd("gann");toast("Cubes on")}};
+  q("#cg-more").onclick=openMore;
   syncAuto()}
+// switching Log or Invert refits the price column (a stretched column can't carry over into log)
+function setScale(k){S[k]=!S[k];save();CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});syncAuto();legend()}
+function openMore(){
+  const body=h2el(`<div class="cg-more">
+<div class="mo-g">Chart type</div><div class="mo-row mo-ty">${TYPES.map(([k,n])=>`<button class="mo-c${k===S.type?" on":""}" data-ty="${k}">${n}</button>`).join("")}</div>
+<div class="mo-g">Price column</div><div class="mo-row"><button class="mo-c" data-a="auto" id="cg-auto">Auto</button><button class="mo-c${S.log?" on":""}" data-a="log">Log</button><button class="mo-c${S.inv?" on":""}" data-a="inv">Invert</button></div>
+<div class="mo-g">Gann</div><div class="mo-list"><button data-a="cubes">Cubes and Squares settings</button></div>
+<div class="mo-g">Stocks</div><div class="mo-list"><button data-a="find">Search stocks</button><button data-a="star"></button><button data-a="wl">Watchlists</button></div>
+<div class="mo-g">Timeframe</div><div class="mo-list"><button data-a="iv">All intervals and favourites</button></div></div>`);
+  sheet("Chart",body);syncAuto();
+  const star=()=>{const b=body.querySelector('[data-a="star"]'),on=inWl(S.sym.key);b.textContent=on?`★ Remove ${S.sym.sym} from ${wl().n}`:`☆ Add ${S.sym.sym} to ${wl().n}`};star();
+  body.onclick=e=>{const t=e.target.closest("[data-ty]");
+    if(t){const v=snapView();S.type=t.dataset.ty;save();mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true));
+      body.querySelectorAll("[data-ty]").forEach(x=>x.classList.toggle("on",x===t));return}
+    const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
+    if(a==="log"||a==="inv"){setScale(a);b.classList.toggle("on",!!S[a])}
+    else if(a==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}
+    else if(a==="cubes"){const x=addInd("gann");if(x)openSettings(x.u)}
+    else if(a==="find")openSearch();
+    else if(a==="star"){const on=wlToggle(S.sym);toast(on?`Added ${S.sym.sym} to ${wl().n}`:`Removed ${S.sym.sym} from ${wl().n}`);star()}
+    else if(a==="wl")openWatch();
+    else if(a==="iv")openIntervals()}}
 
 /* ---------- full screen ---------- */
 function setFull(on,fromPop){const card=q("#cg-card");if(!card)return;const was=card.classList.contains("full");if(was===on)return;
@@ -642,10 +659,15 @@ const DTOOLS=[
 const DCOL=["#2962ff","#f23645","#089981","#ff9800","#9c27b0","#111111","#ffffff"];
 const FIB=[0,.236,.382,.5,.618,.786,1];
 const D={list:[],tool:null,pend:null,sel:null,hide:false,magnet:false,drag:null};CH.draw=D;
-function loadDraw(){D.list=[];D.sel=null;D.pend=null;try{D.list=JSON.parse(localStorage.getItem("ig-draw:"+S.sym.key)||"[]")}catch(e){}if(CH.chart){try{drawUI()}catch(e){}redraw()}}
+function loadDraw(){D.list=[];D.sel=null;D.pend=null;try{D.list=JSON.parse(localStorage.getItem("ig-draw:"+S.sym.key)||"[]")}catch(e){}D.past=[];D.fut=[];D.last=JSON.stringify(D.list);histUI();if(CH.chart){try{drawUI()}catch(e){}redraw()}}
 loadDraw();
 try{Object.assign(D,{hide:!!S.dHide,magnet:!!S.dMag})}catch(e){}
-const dsave=()=>{try{const k="ig-draw:"+S.sym.key;if(D.list.length)localStorage.setItem(k,JSON.stringify(D.list));else localStorage.removeItem(k)}catch(e){}};
+// every saved change goes on the undo list (for this stock, until the page is reloaded)
+const dstore=()=>{try{const k="ig-draw:"+S.sym.key;if(D.list.length)localStorage.setItem(k,JSON.stringify(D.list));else localStorage.removeItem(k)}catch(e){}};
+const dsave=()=>{const cur=JSON.stringify(D.list);if(cur!==D.last){D.past.push(D.last);if(D.past.length>100)D.past.shift();D.fut=[];D.last=cur}dstore();histUI()};
+function histUI(){const u=q("#cg-undo"),r=q("#cg-redo");if(u)u.disabled=!(D.past&&D.past.length);if(r)r.disabled=!(D.fut&&D.fut.length)}
+function dHist(d){const from=d<0?D.past:D.fut,to=d<0?D.fut:D.past;if(!from||!from.length)return;to.push(D.last);D.last=from.pop();
+  try{D.list=JSON.parse(D.last)}catch(e){D.list=[]}D.sel=null;D.pend=null;dstore();histUI();try{drawUI()}catch(e){}redraw();toast(d<0?"Undone":"Redone")}
 const shift=()=>tf().sec<86400?tzOff():0;
 function tToL(at){// absolute time -> fractional bar index on the current chart
   const b=CH.bars,n=b.length;if(!n)return null;const t=at+shift(),s=tf().sec;
@@ -807,7 +829,9 @@ function create(){
   new ResizeObserver(()=>requestAnimationFrame(()=>{if(Date.now()-(CH.fitAt||0)<1500)fitPanes();legend()})).observe(el);
   q("#cg-latest").onclick=()=>CH.chart.timeScale().scrollToRealTime();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
-  q("#cg-find").onclick=()=>openSearch();q("#cg-wlb").onclick=openWatch;
+  q("#cg-tick").onclick=openWatch;
+  q("#cg-reset").onclick=()=>{resetView();toast("Chart reset")};
+  q("#cg-undo").onclick=()=>dHist(-1);q("#cg-redo").onclick=()=>dHist(1);
   q("#cg-star").onclick=()=>{const on=wlToggle(S.sym);toast(on?`Added ${S.sym.sym} to ${wl().n}`:`Removed ${S.sym.sym} from ${wl().n}`)};
   symHead();loadSyms().catch(()=>{});
   toolbar();initDraw()}

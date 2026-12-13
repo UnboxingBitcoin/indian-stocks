@@ -2,15 +2,15 @@
 
 Every UI problem raised so far, the rule that fixes it, and what to check before publishing.
 Check on three sizes each time: phone (390x844 and 411x860), iPad (820x1180 and 1180x820), desktop (1440x900).
-Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last updated: 13 Dec 2026.
+Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last updated: 13 Dec 2026 (TradingView-style bottom).
 
 ## Rules
 
 ### Layout and toolbars
-1. **Timeframes and tools sit at the bottom of the chart**, not above it (raised Dec 13). Row 1: favourite timeframes, the wheel, Cubes. Row 2: chart type, Indicators, Reset, Auto, Log, Invert.
+1. **Timeframes and tools sit at the bottom of the chart**, not above it (raised Dec 13). Since the TradingView-style bar (rule 18) they are one row: the timeframe wheel steps through the starred timeframes, and the full list with stars opens from a tap on the timeframe.
    - Check: nothing wraps or spills past the card edge at 360, 390 and 430 px wide.
-2. **The timeframe strip scrolls sideways on phones and its edges fade**, so a cut-off item reads as "more this way", not as broken.
-3. **Timeframe wheel is centred on phones**, loops (smallest comes after biggest and back), and sits at the left of the bar on desktop.
+2. (Replaced by rule 18: there is no separate timeframe strip any more.)
+3. **The wheels loop** (smallest comes after biggest and back).
 4. **Every tap target is at least 26 px**, 36 px or more for anything used often.
 
 ### Chart view
@@ -35,12 +35,14 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 17. **Haptic tick on each wheel step.** Android: vibration. iPhone: works on iOS 18 or later in Safari, mainly when the finger lands or lifts, because iPhone only allows it on a real tap. iPad: no web haptics at all, because iPads have no vibration motor.
 
 ### Stocks and watchlists (India only)
-18. **Stock search is in the bottom bar** (raised Dec 13), next to the watchlist button, the stock wheel and ☆.
+18. **The chart follows TradingView's phone app** (raised Dec 13, with screenshots). Top: a round badge, the stock's full name, then price and day change in green or red; tapping it opens all watchlists; ☆, Cubes, Reset and full screen sit at its right. On the Chart tab the India Gann title is hidden so the ticker is at the top. Bottom: two rounded pills. The left pill holds the badge, the stock wheel and the timeframe wheel (each shows the item above and below; tap the stock to search, the timeframe for all intervals and Add custom interval). The right pill holds pencil, indicators and •••. No horizontal timeframe bar. Drawing tools run down the left of the chart, with round undo and redo buttons under them. ••• holds chart type, Auto, Log, Invert, Cubes settings, stocks and intervals.
+   - Check: the bar stays on one line, nothing past the card edge at 360, 390 and 430 px.
 19. **Search sheets open from the top on phones** (raised Dec 13), so the keyboard never covers the search box.
 20. **Several named watchlists**, saved per browser. ☆ adds or removes the current stock; ☆ on any search row adds it to the selected list.
 21. **The stock wheel steps through the selected watchlist** the same way the timeframe wheel steps through timeframes, with the same rolling list and haptic tick.
 22. **Watchlist tab in the bottom menu** (raised Dec 13): the selected list with last price and day change; tap a stock to open its chart. Indices stays the first screen.
-   - Check: the bottom menu fits six buttons at 360 px (the Watchlist label reads "Watch" up to 430 px wide).
+23. **The bottom menu is flat like TradingView's**: full width, icon over label, the open tab's icon in a filled tile, Watchlist just before Chart.
+   - Check: six buttons fit at 360 px and the chart bar never runs under the menu.
 
 ## Check before every publish
 - [ ] Phone, iPad portrait, iPad landscape and desktop screenshots of: chart, indicator list, indicator list with keyboard, indicator settings, intervals, drawing tools, full screen.

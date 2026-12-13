@@ -387,8 +387,6 @@ body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))
 }
 
 /* watchlist screen */
-nav button .ns{display:none}
-@media (max-width:430px){nav button .nl{display:none}nav button .ns{display:inline}nav .in{gap:2px}nav button{padding-left:2px;padding-right:2px;letter-spacing:.02em}}
 .wv-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.wv-h h2{margin:0}
 .wv-tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 4px 6px 2px;margin:0 -4px 6px 0;scrollbar-width:none}.wv-tabs::-webkit-scrollbar{display:none}
 .wv-tabs .chip{flex:none;white-space:nowrap}.wv-c{font-family:"Space Mono",monospace;font-size:11px;opacity:.7;margin-left:3px}
@@ -399,3 +397,106 @@ nav button .ns{display:none}
 .cg-sheet.kb{align-items:flex-start;padding-top:env(safe-area-inset-top)}
 .cg-sheet.kb .cg-sh{max-height:min(50svh,calc(var(--vvh,100svh) - 10px));border-radius:0 0 16px 16px}
 @media (min-width:700px){.cg-sheet.kb .cg-sh{margin-top:16px;border-radius:14px}}
+
+/* ===== TradingView-style bottom: chart bar (stock and timeframe wheels, tools) and a flat bottom menu ===== */
+.cg-tvb{display:flex;align-items:center;gap:2px;padding:2px 4px 2px 2px;border-top:1px solid var(--tv-line)}
+.tvb-pick{display:flex;align-items:stretch;flex:1 1 auto;min-width:0}
+.cg-tvb .cg-wheel{height:56px;width:auto;background:none;border-radius:8px;margin:0}
+.cg-tvb .cg-swheel{flex:0 1 150px;min-width:74px}
+.cg-tvb .cg-twheel{flex:none;width:50px}
+.cg-tvb .cg-wheel .wh-in{-webkit-mask-image:linear-gradient(transparent 0,#000 38%,#000 62%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 38%,#000 62%,transparent 100%)}
+.cg-tvb .cg-wheel .wh-r{height:19px;margin-top:-9.5px;line-height:19px;text-align:left;padding:0 6px 0 8px;font-size:13px;font-weight:600;color:var(--muted);opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-tvb .cg-wheel .wh-r.on{font-size:17px;font-weight:700;color:var(--ink);opacity:1}
+.cg-tvb .cg-twheel .wh-r{padding-left:4px}
+.cg-tvb .cg-wheel:active{background:var(--tv-hov)}
+.tvb-ic{display:flex;align-items:center;flex:none}
+.tvb-b{position:relative;width:38px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--ink);border-radius:8px;flex:none}
+.tvb-b svg{width:24px;height:24px}
+.tvb-b:hover{background:var(--tv-hov)}
+.tvb-b.on{color:var(--tv);background:var(--tv-bg)}
+.tvb-b:disabled{opacity:.28;cursor:default;background:none}
+.tvb-b .cg-n{position:absolute;top:5px;right:1px;transform:scale(.82)}
+.tvb-sep{width:1px;height:26px;background:var(--tv-line);margin:0 3px;flex:none}
+@media (max-width:400px){.tvb-b{width:34px}.tvb-b svg{width:22px;height:22px}.cg-tvb .cg-twheel{width:44px}}
+@media (max-width:370px){.tvb-b{width:31px}.tvb-sep{margin:0 1px}.cg-tvb .cg-swheel{min-width:66px}.cg-tvb .cg-wheel .wh-r.on{font-size:16px}}
+@media (min-width:700px){.tvb-b{width:42px}}
+.cg-top .cg-star{min-height:34px}
+/* the menu that ••• opens */
+.cg-more{padding:2px 14px 12px}
+.mo-g{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:12px 0 7px}
+.mo-row{display:flex;flex-wrap:wrap;gap:6px}
+.mo-c{padding:7px 11px;border-radius:8px;border:1px solid var(--tv-line);font-size:13.5px;font-weight:600;min-height:34px}
+.mo-c.on{background:var(--tv);color:#fff;border-color:var(--tv)}
+html[data-theme=noir] .mo-c.on{color:#000}
+.mo-list{display:flex;flex-direction:column}
+.mo-list button{text-align:left;padding:12px 2px;font-size:15px;font-weight:600;border-top:1px solid var(--tv-line)}
+.mo-list button:first-child{border-top:0}
+/* flat bottom menu, icon over label; the open tab's icon sits in a filled tile */
+nav{left:0;right:0;bottom:0;background:var(--card);border-top:1.5px solid var(--hair);padding-bottom:env(safe-area-inset-bottom)}
+nav .in{max-width:620px;background:none;border:0;border-radius:0;box-shadow:none;padding:4px 2px 5px;gap:0}
+nav button{padding:4px 0 2px;font-size:11px;font-weight:600;text-transform:none;letter-spacing:0;gap:3px;border-radius:10px;color:var(--ink);opacity:.8;min-width:0}
+nav button span{white-space:nowrap}
+nav svg{width:24px;height:24px;padding:3px;border-radius:8px;box-sizing:content-box}
+nav button.on{background:none;color:var(--ink);opacity:1;font-weight:800}
+nav button.on svg{background:var(--ink);color:var(--card)}
+.wrap{padding-bottom:110px}
+.cg-tvb .tvb-ic > *{order:0;margin:0}.cg-tvb .tvb-sep{margin:0 3px}
+@media (max-width:400px){.tvb-b{width:32px}.cg-tvb .cg-twheel{width:40px}.cg-tvb .cg-wheel .wh-r{padding:0 4px 0 6px}.cg-tvb .cg-wheel .wh-r.on{font-size:16px}.cg-tvb .cg-swheel{min-width:70px}}
+@media (max-width:370px){.tvb-b{width:30px}.cg-tvb .tvb-sep{margin:0 1px}.cg-tvb .cg-wheel .wh-r.on{font-size:15px}}
+/* one bar under the chart and a lower bottom menu leave more room for the chart */
+#cg-chart{height:calc(clamp(320px,calc(100svh - 300px),900px) + var(--cgx,0px))}
+@media (max-width:699px){#cg-chart{height:calc(clamp(300px,calc(100svh - 318px),900px) + var(--cgx,0px))}}
+@media (min-width:700px) and (max-width:899px){#cg-chart{height:calc(clamp(400px,calc(100svh - 300px),900px) + var(--cgx,0px))}}
+@media (min-width:900px){#cg-chart{height:calc(clamp(400px,calc(100svh - 300px),860px) + var(--cgx,0px))}}
+.cg-toast{bottom:calc(150px + env(safe-area-inset-bottom))}body.cg-sheet-on .cg-toast{bottom:auto}
+/* ===== TradingView phone look, round 2: ticker at the top, two rounded pills at the bottom ===== */
+body[data-v=chart] .hdr{display:none}
+body[data-v=chart] .wrap{padding-top:calc(6px + env(safe-area-inset-top))}
+.cg-top{gap:2px;padding:8px 6px 6px 8px;border-bottom:0}
+.cg-tick{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:9px;text-align:left;padding:3px 6px 3px 2px;border-radius:12px;color:var(--ink)}
+.cg-tick:hover,.cg-tick:active{background:var(--tv-hov)}
+.tk-b{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:800;background:#f7931a;line-height:1}
+.tk-t{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;gap:1px}
+.cg-tick .cg-sym{display:flex;flex-direction:row;align-items:baseline;gap:7px;max-width:none;padding:0;min-width:0;flex:none}
+.cg-tick .cg-sym b{flex:0 1 auto;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.cg-tick .cg-sym i{flex:0 1000 auto;min-width:0;font-style:normal;font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-tick .cg-px{flex:none;justify-content:flex-start;flex-wrap:nowrap;gap:7px;align-items:baseline}
+.cg-tick .cg-px .p{font-size:14.5px;font-weight:600}
+.cg-tick .cg-px .c{font-size:13.5px;font-weight:600}
+.cg-px.u .p,.cg-px.u .c{color:#089981}.cg-px.d .p,.cg-px.d .c{color:#f23645}
+.tk-dn{flex:none;width:16px;height:16px;color:var(--muted)}
+.cg-top .cg-ib{width:34px;height:36px}
+.cg-top .cg-ib svg{width:20px;height:20px}
+.cg-top .cg-ib.on{color:var(--tv);background:var(--tv-bg)}
+.cg-top .cg-live{margin:0 3px}
+@media (max-width:400px){.cg-top .cg-ib{width:30px}.cg-top .cg-ib svg{width:19px;height:19px}.cg-tick{gap:7px}.tk-b{width:26px;height:26px;font-size:13px}.cg-tick .cg-sym b{font-size:16px}.cg-tick .cg-px .p{font-size:13.5px}.cg-tick .cg-px .c{font-size:12.5px}}
+@media (max-width:360px){.cg-tick .cg-sym i{display:none}.cg-top .cg-ib{width:28px}}
+/* bottom: two rounded pills, like TradingView on the phone */
+.cg-tvb{border-top:0;padding:6px 8px 9px;gap:8px;justify-content:space-between}
+.tvb-pick,.cg-tvb .tvb-ic{height:54px;border:1px solid var(--tv-line);border-radius:999px;background:var(--card);box-shadow:0 1px 5px rgba(0,0,0,.07)}
+.tvb-pick{flex:1 1 auto;max-width:330px;min-width:0;align-items:center;padding:0 8px 0 7px;overflow:hidden}
+.tvb-pick .tk-b{width:34px;height:34px;font-size:17px;margin-right:2px}
+.cg-tvb .cg-wheel{height:52px}
+.cg-tvb .tvb-ic{padding:0 6px}
+.cg-tvb .tvb-b{height:46px;width:42px;border-radius:999px}
+@media (max-width:400px){.cg-tvb{padding:6px 6px 8px;gap:6px}.tvb-pick .tk-b{width:30px;height:30px;font-size:15px}.cg-tvb .tvb-b{width:36px}.cg-tvb .tvb-ic{padding:0 3px}.tvb-pick{padding:0 4px 0 5px}}
+@media (max-width:360px){.tvb-pick .tk-b{display:none}.tvb-pick{padding-left:2px}}
+/* undo and redo float under the drawing tools column on the left */
+.cg-dtools{bottom:128px}
+.cg-dhist{display:none;position:absolute;left:6px;bottom:34px;z-index:4;flex-direction:column;gap:6px}
+.cg-card.drawing .cg-dhist{display:flex}
+.cg-dhist .dh{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--tv-line);box-shadow:0 2px 8px rgba(0,0,0,.14);color:var(--ink)}
+.cg-dhist .dh svg{width:21px;height:21px}
+.cg-dhist .dh:disabled{opacity:1;color:var(--muted)}
+.cg-dhist .dh:disabled svg{opacity:.35}
+/* round 2 fixes: live dot sits on the badge, no app title on the Chart tab so the chart is taller */
+.tk-bw{position:relative;flex:none;display:flex}
+.cg-tick .cg-live{position:absolute;right:-2px;bottom:-2px;width:9px;height:9px;margin:0;border:2px solid var(--card);opacity:1;box-sizing:content-box}
+.cg-tick .cg-live:not(.on){background:var(--muted)}
+.cg-tick .cg-px .c{white-space:nowrap}
+@media (max-width:420px){.cg-tick .cg-px .ca{display:none}}
+body[data-v=chart] #cg-chart{height:calc(clamp(320px,calc(100svh - 232px),900px) + var(--cgx,0px))}
+@media (max-width:699px){body[data-v=chart] #cg-chart{height:calc(clamp(300px,calc(100svh - 250px),900px) + var(--cgx,0px))}}
+@media (min-width:900px){body[data-v=chart] #cg-chart{height:calc(clamp(400px,calc(100svh - 232px),860px) + var(--cgx,0px))}}
+.cg-toast{bottom:calc(158px + env(safe-area-inset-bottom))}
+@media (min-width:700px) and (max-width:899px){body[data-v=chart] #cg-chart{height:calc(clamp(400px,calc(100svh - 252px),1000px) + var(--cgx,0px))}}
