@@ -620,7 +620,7 @@ function colourPick(cur,title,done){const r=rgbOf(cur)||[41,98,255,1];let hex="#
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const p=q(".cp-pop");if(p){e.stopImmediatePropagation();p.remove()}}},true);
 
 /* ---------- toolbar ---------- */
-function setTf(k){const t=allTfs().find(z=>z.k===k);if(S.tf===k||!t)return;CH.keep=snapView();S.tf=k;if(isHi(t))S.tfHi=k;else S.tfLo=k;save();toolbar();reload()}
+function setTf(k){const t=allTfs().find(z=>z.k===k);if(S.tf===k||!t)return;CH.keep=snapView();S.tf=k;if(inHi(t))S.tfHi=k;if(inLo(t))S.tfLo=k;save();toolbar();reload()}
 const TGR=Object.entries(UNITS).map(([u,U])=>[U[0],t=>unitOf(t)===u]);
 function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Intervals",body);
   let fresh=null,un="m",nv="";
@@ -662,7 +662,7 @@ function syncAuto(){if(!CH.chart)return;
 function buzz(){try{if(navigator.vibrate&&navigator.vibrate(8))return;if(!IOS)return;
   const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");l.appendChild(i);
   l.setAttribute("aria-hidden","true");l.style.cssText="position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0";document.body.appendChild(l);l.click();l.remove()}catch(e){}}
-// a soft tick on each wheel step, at 5% volume (the user asked for 20%, then a quarter of that). Web Audio only starts after a tap, so the first touch wakes it.
+// a soft tick on each wheel step, at 0.5% volume (the user asked for 20%, then a quarter of that, then a tenth of that). Web Audio only starts after a tap, so the first touch wakes it.
 // "ambient" lets the tick mix with any music playing, and the phone's silent switch still mutes it.
 const AU={c:null,b:null};
 function tickInit(){try{if(!AU.c){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}AU.c=new C()}
@@ -671,7 +671,7 @@ function tickInit(){try{if(!AU.c){const C=window.AudioContext||window.webkitAudi
 function tick(){const c=AU.c;if(!c||c.state!=="running")return;try{
   if(!AU.b){const n=Math.ceil(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
     for(let i=0;i<n;i++){const x=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*x)*.7+(Math.random()*2-1)*.3)*Math.exp(-x*320)}AU.b=b}
-  const s=c.createBufferSource(),g=c.createGain();g.gain.value=.05;s.buffer=AU.b;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
+  const s=c.createBufferSource(),g=c.createGain();g.gain.value=.005;s.buffer=AU.b;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
 let OV=null;// the wheel whose big rolling list is over the chart
 // the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
@@ -707,12 +707,13 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
     w.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(step(e.key==="ArrowDown"?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}}
       else if((e.key==="Enter"||e.key===" ")&&!W.list.length&&o.empty){e.preventDefault();o.empty()}})};
   return W}
-// two timeframe wheels: up to 3D on the first, weekly and longer on the second (starred ones, plus the one in use)
-const HI=604800,isHi=t=>t.sec>=HI;
-const tfKeys=hi=>allTfs().filter(t=>isHi(t)===hi&&(S.fav.includes(t.k)||t.k===S.tf)).map(t=>t.k);
+// two timeframe wheels: up to 1M on the first, 3D and longer on the second (starred ones, plus the one in use)
+// the first wheel holds timeframes up to 1M, the second 3D and longer; 3D to 1M are on both (the user's ask)
+const inLo=t=>t.sec<=2592000,inHi=t=>t.sec>=259200;
+const tfKeys=hi=>allTfs().filter(t=>(hi?inHi(t):inLo(t))&&(S.fav.includes(t.k)||t.k===S.tf)).map(t=>t.k);
 const tfLab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
 const TW=mkWheel("#cg-wheel",{slow:TF_SLOW,keys:()=>tfKeys(false),lab:tfLab,cur:()=>S.tf,home:()=>S.tfLo||"1d",set:k=>setTf(k),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"D",row:19});
-const TW2=mkWheel("#cg-wheel2",{slow:TF_SLOW,keys:()=>tfKeys(true),lab:tfLab,cur:()=>S.tf,home:()=>S.tfHi||"1w",set:k=>setTf(k),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"W+",row:19});
+const TW2=mkWheel("#cg-wheel2",{slow:TF_SLOW,keys:()=>tfKeys(true),lab:tfLab,cur:()=>S.tf,home:()=>S.tfHi||"1w",set:k=>setTf(k),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"3D+",row:19});
 // desktop: the starred timeframes as a row at the top left, like TradingView (no wheels)
 function tfRow(){const el=q("#cg-tfrow");if(!el)return;const ks=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);
   el.innerHTML=ks.map(t=>`<button class="tfr-b${t.k===S.tf?" on":""}" data-tf="${t.k}" aria-pressed="${t.k===S.tf}">${esc(t.l)}</button>`).join("")+`<button class="tfr-b tfr-all" data-tfall aria-label="All intervals"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;

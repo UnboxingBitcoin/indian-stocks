@@ -45,13 +45,13 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 17j. **Space right of the last candle is 18 bars** (raised Dec 13, 30% more than 14). Same on Crypto Gann.
 17k. **Every indicator in its own panel has Invert scale** in its settings (saved as inst.inv; the panel legend says Inverted). Indicators on the price chart follow the chart's Invert button.
 17l. **Cubes near price** (Cubes across the whole chart off): 2 primary and 2 secondary cubes above the price and 2 below, 4 tertiary above and 4 below.
-17m. **Two timeframe wheels in the left pill**: the first holds starred timeframes up to 3D, the second weekly and longer. The wheel not in use greys its item and rests on the last timeframe used in it. The wheels fill the pill, so there is no gap before the watchlist button; timeframe wheels are 62 px (56 px under 400 px) with a 19 px label. The pill's badge is hidden under 430 px.
+17m. **Two timeframe wheels in the left pill**: the first holds starred timeframes up to 1M, the second 3D and longer (3D to 1M are on both). The wheel not in use greys its item and rests on the last timeframe used in it. The wheels fill the pill, so there is no gap before the watchlist button; timeframe wheels are 62 px (56 px under 400 px) with a 19 px label. The pill's badge is hidden under 430 px.
 17n. **The site opens on the Chart tab in full screen.** The full-screen button or Back leaves full screen.
 17o. **Desktop (mouse, 1000 px and wider)**: starred timeframes as a row at the top left with ▾ for all intervals, like TradingView; no timeframe wheels. The mouse wheel over a price column stretches or squeezes that panel's prices, 5% a notch, without zooming time.
 17p. **Each lower panel's legend has its own fold arrow** (⌃ folds it to "⌄ name"), remembered per indicator (inst.fold).
 17q. **Indicator colours use a colour sheet**: 80 colours like TradingView (greys, brights, 6 rows of shades), + for a custom colour, and an Opacity bar with a % box. Saved as #rrggbb or #rrggbbaa.
 17r. **While a wheel turns, the big rolling list is ink (dark), never blue.**
-17s. Every step of the timeframe and stock wheels plays a soft tick at 5% volume (a quarter of the first 20%) (Web Audio, ambient session so music keeps playing; the phone's silent switch mutes it). The first tap on the page wakes the sound.
+17s. Every step of the timeframe and stock wheels plays a soft tick at 0.5% volume (20%, then a quarter, then a tenth) (Web Audio, ambient session so music keeps playing; the phone's silent switch mutes it). The first tap on the page wakes the sound.
 17t. After any chart change, check that dragging and mouse-wheel scrolling on the price column and on indicator panel columns (RSI) still stretch the scale, on phone, iPad and desktop.
 17u. Removing an indicator takes its lines off the chart at once, for overlay indicators (EMA, Bollinger) and panel ones (RSI) alike.
 
