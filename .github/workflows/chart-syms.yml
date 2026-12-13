@@ -1,0 +1,32 @@
+name: Chart stock list
+on:
+  schedule:
+    - cron: "30 2 * * 1-5"    # 08:00 IST, before the market opens
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/chart_syms.py", ".github/workflows/chart-syms.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: chart-syms
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/chart_syms.py out
+      - name: Publish to the chart branch (overwritten each run)
+        run: |
+          cd out
+          git init -q -b chart
+          git config user.name "gann-bot"
+          git config user.email "gann-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "Chart stock list $(date -u +%F)"
+          git push -fq "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" chart
