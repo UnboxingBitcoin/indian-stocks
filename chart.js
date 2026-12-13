@@ -292,7 +292,9 @@ function compute(inst,B){const d=DEF(inst.id);inst._r=null;if(!d||!d.calc)return
 function plotData(pl,from=0){const o=[];for(let i=from;i<pl.d.length;i++){const v=pl.d[i],t=tAt(i);
   if(v==null||!isFinite(v))o.push({time:t});else if(pl.t==="hist")o.push({time:t,value:v,color:pl.cs&&pl.cs[i]||"#26a69a"});else o.push({time:t,value:v})}return o}
 function clearInds(){
-  for(const inst of S.inds){(inst._s||[]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});inst._s=null;inst._pane=null}
+  // every series the last build made (CH.indS) plus any still listed, so an indicator taken out of the list leaves the chart too
+  new Set([...(CH.indS||[]),...S.inds.flatMap(x=>x._s||[])]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});CH.indS=[];
+  for(const inst of S.inds){inst._s=null;inst._pane=null}
   if(CH.gp&&CH.gpOn){try{CH.gpOn.detachPrimitive(CH.gp)}catch(e){}CH.gpOn=null}
   try{while(CH.chart.panes().length>1)CH.chart.removePane(CH.chart.panes().length-1)}catch(e){}}
 function buildInds(keep=true){// (re)create every indicator's series and panels, keeping the view where it was
@@ -316,7 +318,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
     if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:!inst.sc,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!inst.inv,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     inst._s=ser}
-  CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
+  CH.indS=S.inds.flatMap(x=>x._s||[]);CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
   attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false);paneSc()}
 // indicator panels keep the price scale the user dragged them to (saved with the indicator); a double tap on that scale, or Reset, goes back to the default
 function paneSc(){if(!CH.chart)return;for(const inst of S.inds){if(!inst._pane||!inst._s||!inst.sc)continue;
