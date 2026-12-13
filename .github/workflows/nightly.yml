@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["scripts/**", ".github/workflows/nightly.yml"]
+    paths: ["scripts/**", "!scripts/chart_syms.py", ".github/workflows/nightly.yml"]
 permissions:
   contents: write
 concurrency:
