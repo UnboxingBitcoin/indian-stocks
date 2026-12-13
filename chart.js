@@ -168,8 +168,8 @@ function openSearch(pre,adding){
   inp.onkeydown=e=>{if(e.key==="Enter"){const r=search(inp.value);if(!r.length)return;if(adding){wlToggle(r[0],true);toast(`Added ${r[0].sym} to ${wl().n}`);inp.value="";draw()}else{closeSheet();setSym(r[0])}}};
   setTimeout(()=>inp.focus(),60)}
 /* ---------- watchlists ---------- */
-function stockBar(){const st=q("#cg-star");if(!st)return;const on=inWl(S.sym.key);
-  st.classList.toggle("on",on);st.textContent=on?"★":"☆";st.setAttribute("aria-label",`${on?"Remove":"Add"} ${S.sym.sym} ${on?"from":"to"} ${wl().n}`);st.title=st.getAttribute("aria-label");
+function stockBar(){const st=q("#cg-star"),on=inWl(S.sym.key);
+  if(st){st.classList.toggle("on",on);st.textContent=on?"★":"☆";st.setAttribute("aria-label",`${on?"Remove":"Add"} ${S.sym.sym} ${on?"from":"to"} ${wl().n}`);st.title=st.getAttribute("aria-label")}
   SW.sync();if(WV.on){wvDraw();wvLoad()}}
 function openWatch(){
   const body=h2el(`<div class="cg-pick wl"><div class="wl-tabs"></div><div class="wl-hd"><input class="wl-name" maxlength="30" aria-label="Watchlist name" enterkeyhint="done"><button class="wl-del">Delete list</button></div><div class="wl-l"></div><div class="wl-ft"><button class="wl-add">＋ Add stocks</button><button class="wl-cur"></button></div><div class="pk-e wl-tip">Swipe the stock name at the bottom left of the chart to step through the selected list.</div></div>`);
@@ -233,9 +233,9 @@ document.addEventListener("click",e=>{const el=q("#wv");if(!el||!el.contains(e.t
 const BADGE=["#f7931a","#2962ff","#089981","#9c27b0","#e91e63","#00897b","#ff6d00","#5d4037"];
 function badge(x){const t=(x.sym||"?").replace(/[^A-Z0-9]/gi,"");let h=0;for(const c of x.key||t)h=(h*31+c.charCodeAt(0))>>>0;
   return{t:(t.slice(0,1)||"?").toUpperCase(),c:BADGE[h%BADGE.length]}}
-function symHead(){const b=q("#cg-symb");if(!b)return;b.innerHTML=`<b>${esc(S.sym.name||S.sym.sym)}</b>`;
+function symHead(){const b=q("#cg-symb");if(b)b.innerHTML=`<b>${esc(S.sym.name||S.sym.sym)}</b>`;
   const g=badge(S.sym);["#cg-badge","#cg-badge2"].forEach(id=>{const e=q(id);if(e){e.textContent=g.t;e.style.background=g.c}});
-  q("#cg-tick").setAttribute("aria-label",`${S.sym.name||S.sym.sym}: open watchlists`);stockBar()}
+  const tk=q("#cg-tick");if(tk)tk.setAttribute("aria-label",`${S.sym.name||S.sym.sym}: open watchlists`);stockBar();legend()}
 function setSym(x){if(!x||!x.key)return;const same=S.sym.key===x.key;S.sym={sym:x.sym,name:x.name,key:x.key,ex:x.ex};
   S.recent=[S.sym].concat(S.recent.filter(r=>r&&r.key!==x.key)).slice(0,8);save();symHead();if(same&&CH.bars.length)return;
   loadDraw();CH.day=null;if(CH.chart){CH.keep=null;CH.chart.priceScale("right",0).applyOptions({autoScale:true});reload()}}
@@ -440,7 +440,7 @@ function feed(b,t){// one live bar of the fetched interval
   if(!t.g)return pushLive(b);
   const k=gKey(b.ot,t.g);let i=r.length;while(i>0&&gKey(r[i-1].ot,t.g)===k)i--;
   const a=aggregate(r.slice(i),t);if(a.length)pushLive(a[0])}
-function setLive(ok){const d=q("#cg-live");if(d){d.classList.toggle("on",!!ok);d.title=ok?"Live (updates every 10 seconds)":"Market closed"}}
+function setLive(ok){CH.live=!!ok;const d=q("#cg-live");if(d){d.classList.toggle("on",!!ok);d.title=ok?"Live (updates every 10 seconds)":"Market closed"}}
 function dayFrom(b,intraday){const D=CH.day;if(!D||!b)return;const d=intraday?istDate(b.ot):new Date(b.ot).toISOString().slice(0,10);
   if(d===D.date){D.close=b.close;header()}}
 async function day(){// change on the day for the header: today's daily bar against the last close before it
@@ -463,7 +463,7 @@ function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
   const b=CH.bars[i],pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
-  let h=`<div class="lg1"><b>${esc(S.sym.sym)}</b> · ${tf().l} · ${exLab(S.sym)}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
+  const px=pxNow();let h=`<div class="lg1"><i class="cg-live${CH.live?" on":""}" id="cg-live" title="${CH.live?"Live (updates every 10 seconds)":"Market closed"}"></i><b>${esc(S.sym.sym)}</b>${px?` <span class="${px.cls}">${px.html}</span>`:""} · ${tf().l}<span class="lg-ex"> · ${exLab(S.sym)}</span>${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
   // indicator rows, with a small arrow under them that folds them up into one "⌄ 3" button, like TradingView
   const nI=S.inds.filter(x=>DEF(x.id)).length;
   if(nI&&S.legMin)h+=`<button class="lg-tg min" data-lgt aria-label="Show ${nI} indicator${nI>1?"s":""}" aria-expanded="false">${CHEV_D}<span>${nI}</span></button>`;
@@ -477,12 +477,14 @@ function legend(p){
     const d=document.createElement("div");d.className="cg-legend cg-plg"+(inst.fold?" fold":"");d.style.top=(top+4)+"px";
     d.innerHTML=inst.fold?`<button class="lg-tg min" data-plf="${inst.u}" aria-label="Show ${esc(instName(inst,true))}" aria-expanded="false">${CHEV_D}<span>${esc(DEF(inst.id).short||DEF(inst.id).name)}</span></button>`
       :`<div class="plg-w">${indRow(inst,i)}<button class="lg-tg" data-plf="${inst.u}" aria-label="Fold ${esc(instName(inst,true))}" aria-expanded="true">${CHEV_U}</button></div>`;plot.appendChild(d)}}
-function header(){const el=q("#cg-px");if(!el||!CH.bars.length)return;const b=CH.bars[CH.bars.length-1],D=CH.day;
+// the last price and the day's change; shown in the legend's first line now that the top bar is gone (Dec 14)
+function pxNow(){if(!CH.bars.length)return null;const b=CH.bars[CH.bars.length-1],D=CH.day;
   const c=D&&D.prev?D.close/D.prev-1:null,when=D&&D.date===istDate(Date.now())?"Change today":"Change on the last trading day";
-  const ab=D&&D.prev?D.close-D.prev:null;
-  el.className="cg-px "+(c==null?"":c>=0?"u":"d");
-  el.innerHTML=`<span class="p">${fp(D?D.close:b.close)}</span>${c!=null?`<span class="c" title="${when}"><span class="ca">${ab>=0?"+":"−"}${fp(Math.abs(ab))} (</span>${c>=0?"+":"−"}${Math.abs(c*100).toFixed(2)}%<span class="ca">)</span></span>`:""}`;
-  document.title=CH.on?`${fp(D?D.close:b.close)} ${S.sym.sym} · India Gann`:"India Gann"}
+  const ab=D&&D.prev?D.close-D.prev:null,p=D?D.close:b.close;
+  return{p,cls:"cg-px "+(c==null?"":c>=0?"u":"d"),html:`<span class="p">${fp(p)}</span>${c!=null?`<span class="c" title="${when}"><span class="ca">${ab>=0?"+":"−"}${fp(Math.abs(ab))} (</span>${c>=0?"+":"−"}${Math.abs(c*100).toFixed(2)}%<span class="ca">)</span></span>`:""}`}}
+function header(){const x=pxNow();if(!x)return;
+  document.querySelectorAll(".cg-px").forEach(el=>{el.className=x.cls;el.innerHTML=x.html});
+  document.title=CH.on?`${fp(x.p)} ${S.sym.sym} · India Gann`:"India Gann"}
 const CHEV_U=`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   CHEV_D=`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function foldLegend(){const box=q("#cg-legend .lg-inds"),plg=[...document.querySelectorAll(".cg-plg")];
@@ -745,7 +747,8 @@ function openMore(){
 <div class="mo-g">Price column</div><div class="mo-row"><button class="mo-c" data-a="auto" id="cg-auto">Auto</button><button class="mo-c${S.log?" on":""}" data-a="log">Log</button><button class="mo-c${S.inv?" on":""}" data-a="inv">Invert</button></div>
 <div class="mo-g">Gann</div><div class="mo-list"><button data-a="cubes">Cubes and Squares settings</button></div>
 <div class="mo-g">Stocks</div><div class="mo-list"><button data-a="find">Search stocks</button><button data-a="star"></button><button data-a="wl">Watchlists</button></div>
-<div class="mo-g">Timeframe</div><div class="mo-list"><button data-a="iv">All intervals and favourites</button></div></div>`);
+<div class="mo-g">Timeframe</div><div class="mo-list"><button data-a="iv">All intervals and favourites</button></div>
+<div class="mo-g">View</div><div class="mo-list"><button data-a="reset">Reset chart</button></div></div>`);
   sheet("Chart",body);syncAuto();
   const star=()=>{const b=body.querySelector('[data-a="star"]'),on=inWl(S.sym.key);b.textContent=on?`★ Remove ${S.sym.sym} from ${wl().n}`:`☆ Add ${S.sym.sym} to ${wl().n}`};star();
   body.onclick=e=>{const t=e.target.closest("[data-ty]");
@@ -758,7 +761,8 @@ function openMore(){
     else if(a==="find")openSearch();
     else if(a==="star"){const on=wlToggle(S.sym);toast(on?`Added ${S.sym.sym} to ${wl().n}`:`Removed ${S.sym.sym} from ${wl().n}`);star()}
     else if(a==="wl")openWatch();
-    else if(a==="iv")openIntervals()}}
+    else if(a==="iv")openIntervals();
+    else if(a==="reset"){resetView();toast("Chart reset")}}}
 
 /* ---------- full screen ---------- */
 function setFull(on,fromPop){const card=q("#cg-card");if(!card)return;const was=card.classList.contains("full");if(was===on)return;
@@ -990,14 +994,12 @@ function create(){
   new ResizeObserver(()=>requestAnimationFrame(()=>{if(Date.now()-(CH.fitAt||0)<1500)fitPanes();legend()})).observe(el);
   q("#cg-latest").onclick=()=>CH.chart.timeScale().scrollToRealTime();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
-  q("#cg-tick").onclick=openWatch;q("#cg-wlb").onclick=openWatch;
+  if(q("#cg-tick"))q("#cg-tick").onclick=openWatch;q("#cg-wlb").onclick=openWatch;
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView
   q("#cg-sc").onclick=e=>{const b=e.target.closest("[data-sc]");if(!b)return;const k=b.dataset.sc;
     if(k==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto();toast("Price column fitted")}
     else{setScale(k);toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
-  q("#cg-reset").onclick=()=>{resetView();toast("Chart reset")};
   q("#cg-undo").onclick=()=>dHist(-1);q("#cg-redo").onclick=()=>dHist(1);
-  q("#cg-star").onclick=()=>{const on=wlToggle(S.sym);toast(on?`Added ${S.sym.sym} to ${wl().n}`:`Removed ${S.sym.sym} from ${wl().n}`)};
   symHead();loadSyms().catch(()=>{});
   toolbar();initDraw()}
 function status(t){const s=q("#cg-status");if(!s)return;s.textContent=t||"";s.style.display=t?"flex":"none"}
