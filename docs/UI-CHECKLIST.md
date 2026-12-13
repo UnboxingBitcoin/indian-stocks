@@ -32,6 +32,8 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 
 ### Feedback while swiping
 16. **The wheel shows a big rolling timeframe list over the chart while you swipe**, which follows your finger and fades out when you let go. Size (raised Dec 13, 20% smaller than first built): selected row 32 px, other rows 24 px, row spacing 42 px, highlight band 120x45 px.
+17a. **The timeframe wheel turns slower than the finger on phones** (raised Dec 13, too fast on iPhone): 40% slower on iPhone and iPad, 20% slower on Android, normal speed with a mouse. The stock wheel keeps its speed.
+17b. **Auto leaves space above and below the candles**: the price pane keeps 18% empty at the top and 26% at the bottom, with volume in the bottom 16%, so candles never touch the edges or the volume bars.
 17. **Haptic tick on each wheel step.** Android: vibration. iPhone: works on iOS 18 or later in Safari, mainly when the finger lands or lifts, because iPhone only allows it on a real tap. iPad: no web haptics at all, because iPads have no vibration motor.
 
 ### Stocks and watchlists (India only)
