@@ -327,6 +327,11 @@ body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))
 .cg-tf .tf-more{min-width:26px}
 .cg-scale .cg-rs{min-width:30px;min-height:30px;justify-content:center}
 .cg-legend .lg-b{width:28px;height:26px}
+/* fold the indicator rows of the chart legend: ⌃ under the rows, "⌄ 3" when folded (like TradingView) */
+.cg-legend .lg-inds{overflow:hidden}
+.cg-legend .lg-tg{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:3px;height:26px;min-width:30px;padding:0 6px;margin-top:2px;border:1px solid var(--tv-line,var(--line));border-radius:7px;background:var(--card);color:var(--ink);font-size:13px;font-weight:600;line-height:1;text-shadow:none;font-variant-numeric:tabular-nums;cursor:pointer}
+.cg-legend .lg-tg.min{padding:0 8px 0 6px}
+.cg-legend .lg-tg:hover{background:var(--tv-hov)}
 @media (max-width:370px){.cg-scale .cg-rs{min-width:26px}.cg-type{max-width:100px}}
 
 /* India chart: stock row at the bottom (Search, watchlists, stock wheel, star) */

@@ -36,7 +36,23 @@ if(!Array.isArray(S.wls)||!S.wls.length)S.wls=[{n:"Watchlist 1",s:[]}];
 S.wls.forEach(w=>{if(!Array.isArray(w.s))w.s=[];w.n=String(w.n||"Watchlist")});
 if(!(S.wlc>=0&&S.wlc<S.wls.length))S.wlc=0;
 if(!Array.isArray(S.inds))S.inds=[{u:1,id:"vol"},{u:2,id:"gann"}];
-const save=()=>{try{localStorage.setItem("ig-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}};
+const save=()=>{try{localStorage.setItem("ig-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}mirror()};
+/* Keep what's saved on this phone (settings, indicators, drawings, watchlists) through site updates:
+   ask the browser to keep this site's storage, and keep a second copy in IndexedDB.
+   If the main copy ever comes back empty, the second copy is put back and the page reloads once. */
+const KEEP={};
+function keepDB(){return KEEP.p||(KEEP.p=new Promise((ok,no)=>{try{const r=indexedDB.open("ig-keep",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}))}
+function snapAll(){const all={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^ig-(chart$|draw:)/.test(k))all[k]=localStorage.getItem(k)}}catch(e){}return all}
+function mirror(){if(KEEP.hold)return;clearTimeout(KEEP.t);KEEP.t=setTimeout(()=>{if(KEEP.hold)return;const all=snapAll();if(!all["ig-chart"])return;
+  keepDB().then(db=>{db.transaction("kv","readwrite").objectStore("kv").put(all,"all")}).catch(()=>{})},600)}
+(function keepBoot(){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{})}catch(e){}
+  let had=false;try{had=localStorage.getItem("ig-chart")!=null}catch(e){}
+  if(had){mirror();return}
+  if(!window.indexedDB)return;KEEP.hold=true;
+  keepDB().then(db=>new Promise(ok=>{const r=db.transaction("kv").objectStore("kv").get("all");r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)})).then(all=>{
+    let again=false;try{again=sessionStorage.getItem("ig-restored")==="1"}catch(e){}
+    if(all&&all["ig-chart"]&&!again){try{Object.entries(all).forEach(([k,v])=>localStorage.setItem(k,v));sessionStorage.setItem("ig-restored","1")}catch(e){}location.reload();return}
+    KEEP.hold=false;mirror()}).catch(()=>{KEEP.hold=false})})();
 
 const CH={chart:null,main:null,lock:[],bars:[],src:"",ws:null,poll:null,loading:false,done:false,gen:0,day:null};
 window.CH=CH;
@@ -281,7 +297,7 @@ function clearInds(){
   try{while(CH.chart.panes().length>1)CH.chart.removePane(CH.chart.panes().length-1)}catch(e){}}
 function buildInds(keep=true){// (re)create every indicator's series and panels, keeping the view where it was
   if(!CH.chart||!CH.main||!window.IND)return;const v=keep?snapView():null;const L=LightweightCharts,c=colors();
-  clearInds();CH.lock=[];let pane=0;const B=CH.bars.length?bArr():null;
+  clearInds();let pane=0;const B=CH.bars.length?bArr():null;
   for(const inst of S.inds){const d=DEF(inst.id);if(!d||inst.hide)continue;
     if(d.id==="vol"){const s=CH.chart.addSeries(L.HistogramSeries,{priceScaleId:"vol",priceFormat:{type:"custom",minMove:.01,formatter:fv},lastValueVisible:false,priceLineVisible:false},0);
       CH.chart.priceScale("vol",0).applyOptions({scaleMargins:{top:.84,bottom:0}});inst._s=[s];inst._pane=0;continue}
@@ -298,11 +314,20 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
-    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:false,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
-    if(pi&&d.range)CH.lock.push(pi);
+    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:!inst.sc,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:false,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     inst._s=ser}
   CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
-  attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false)}
+  attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false);paneSc()}
+// indicator panels keep the price scale the user dragged them to (saved with the indicator); a double tap on that scale, or Reset, goes back to the default
+function paneSc(){if(!CH.chart)return;for(const inst of S.inds){if(!inst._pane||!inst._s||!inst.sc)continue;
+  try{const ps=CH.chart.priceScale("right",inst._pane);ps.applyOptions({autoScale:false});ps.setVisibleRange({from:inst.sc.from,to:inst.sc.to})}catch(e){}}}
+function keepSc(){if(!CH.chart)return;let ch=false;
+  for(const inst of S.inds){if(!inst._pane||!inst._s)continue;
+    try{const ps=CH.chart.priceScale("right",inst._pane);
+      if(ps.options().autoScale){if(inst.sc){delete inst.sc;ch=true}continue}
+      const r=ps.getVisibleRange();if(!r||!isFinite(r.from)||!isFinite(r.to)||r.from===r.to)continue;
+      if(!inst.sc||inst.sc.from!==r.from||inst.sc.to!==r.to){inst.sc={from:r.from,to:r.to};ch=true}}catch(e){}}
+  if(ch)save()}
 function fitPanes(){// main chart on top, each lower panel the same height
   if(!CH.chart)return;const el=q("#cg-chart"),ps=CH.chart.panes();if(ps.length<2)return;const each=innerWidth<700?180:200,H=el.clientHeight;
   const h=Math.max(70,Math.min(each,Math.floor(H*.55/(ps.length-1)))),h0=Math.max(120,H-(ps.length-1)*(h+1));
@@ -316,7 +341,7 @@ function fillInds(recompute=true){if(!CH.chart||!CH.bars.length)return;const B=b
     if(inst.id==="vol"){inst._s[0].setData(volData(CH.bars));continue}
     if(recompute)compute(inst,B);const r=inst._r;if(!r)continue;
     r.plots.forEach((pl,k)=>inst._s[k]&&inst._s[k].setData(plotData(pl)))}
-  CH.gp&&CH.gp.req&&CH.gp.req()}
+  paneSc();CH.gp&&CH.gp.req&&CH.gp.req()}
 let tickT=0,tickNew=false;
 function tickInds(isNew){tickNew=tickNew||isNew;if(tickT)return;
   tickT=setTimeout(()=>{tickT=0;const nw=tickNew;tickNew=false;if(!CH.chart||!CH.bars.length)return;const B=bArr(),n=CH.bars.length;
@@ -363,10 +388,9 @@ class GannPrim{
   range(){const s=this.series;if(!s||!CH.chart)return[null,null];const h=CH.chart.paneSize(0).height,a=s.coordinateToPrice(0),b=s.coordinateToPrice(h);
     if(a==null||b==null)return[null,null];return[Math.max(1e-9,Math.min(a,b)),Math.max(a,b)]}
   updateAllViews(){if(!this.inst)return;const[lo,hi]=this.range();this.lv=gannLevels(this.inst,lo,hi);
-    const p=instP(this.inst),s=this.series,show=p.lab&&!p.whole;
-    const ink=colors().ink;this.av=show?this.lv.map(l=>{const col=instC(this.inst,l.ci),op=gOp(p,l.ci);return{coordinate:()=>s.priceToCoordinate(l.p)??-100,text:()=>fp(l.p),textColor:()=>ink,backColor:()=>hexA(col,op),visible:()=>true,tickVisible:()=>false}}):[]}
+  }
   paneViews(){return[this.pv]}
-  priceAxisViews(){return this.av||[]}
+  priceAxisViews(){return[]}// its labels go in the shared stacked column (stackLabels)
   draw(target){const s=this.series,inst=this.inst;if(!s||!inst)return;const p=instP(inst);
     // thin solid lines for every level: one screen pixel, drawn on the device pixel grid so they stay crisp
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
@@ -430,11 +454,14 @@ function legend(p){
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
   const b=CH.bars[i],pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
   let h=`<div class="lg1"><b>${esc(S.sym.sym)}</b> · ${tf().l} · ${exLab(S.sym)}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
-  h+=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"}).map(x=>indRow(x,i)).join("");
+  // indicator rows, with a small arrow under them that folds them up into one "⌄ 3" button, like TradingView
+  const nI=S.inds.filter(x=>DEF(x.id)).length;
+  if(nI&&S.legMin)h+=`<button class="lg-tg min" data-lgt aria-label="Show ${nI} indicator${nI>1?"s":""}" aria-expanded="false">${CHEV_D}<span>${nI}</span></button>`;
+  else if(nI)h+=`<div class="lg-inds">${S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"}).map(x=>indRow(x,i)).join("")}</div><button class="lg-tg" data-lgt aria-label="Hide indicators" aria-expanded="true">${CHEV_U}</button>`;
   el.innerHTML=h;
   // one small legend at the top of each lower panel
   const plot=q(".cg-plot");plot.querySelectorAll(".cg-plg").forEach(x=>x.remove());
-  if(!CH.chart||!CH.panes)return;const ps=CH.chart.panes(),top0=plot.getBoundingClientRect().top;
+  if(!CH.chart||!CH.panes||S.legMin)return;const ps=CH.chart.panes(),top0=plot.getBoundingClientRect().top;
   for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;const pe=ps[inst._pane].getHTMLElement&&ps[inst._pane].getHTMLElement();
     let top;if(pe)top=pe.getBoundingClientRect().top-top0;else{top=0;for(let k=0;k<inst._pane;k++)top+=CH.chart.paneSize(k).height+1}
     const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=(top+4)+"px";d.innerHTML=indRow(inst,i);plot.appendChild(d)}}
@@ -444,7 +471,16 @@ function header(){const el=q("#cg-px");if(!el||!CH.bars.length)return;const b=CH
   el.className="cg-px "+(c==null?"":c>=0?"u":"d");
   el.innerHTML=`<span class="p">${fp(D?D.close:b.close)}</span>${c!=null?`<span class="c" title="${when}"><span class="ca">${ab>=0?"+":"−"}${fp(Math.abs(ab))} (</span>${c>=0?"+":"−"}${Math.abs(c*100).toFixed(2)}%<span class="ca">)</span></span>`:""}`;
   document.title=CH.on?`${fp(D?D.close:b.close)} ${S.sym.sym} · India Gann`:"India Gann"}
+const CHEV_U=`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  CHEV_D=`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function foldLegend(){const box=q("#cg-legend .lg-inds"),plg=[...document.querySelectorAll(".cg-plg")];
+  const done=()=>{S.legMin=!S.legMin;save();legend();if(!S.legMin){const b=q("#cg-legend .lg-inds");if(b&&b.animate){const H=b.scrollHeight;b.animate([{height:"0px",opacity:0},{height:H+"px",opacity:1}],{duration:180,easing:"ease-out"})}}};
+  if(!S.legMin&&box&&box.animate&&!matchMedia("(prefers-reduced-motion:reduce)").matches){// fold up: the rows slide up and fade, then the button turns into "⌄ n"
+    const H=box.scrollHeight;box.style.overflow="hidden";plg.forEach(x=>x.animate&&x.animate([{opacity:1},{opacity:0}],{duration:160,fill:"forwards"}));
+    box.animate([{height:H+"px",opacity:1},{height:"0px",opacity:0}],{duration:170,easing:"ease-in",fill:"forwards"}).onfinish=done}
+  else done()}
 q("#cg-card")&&q("#cg-card").addEventListener("click",e=>{const s=e.target.closest("[data-set]"),d=e.target.closest("[data-del]");
+  if(e.target.closest("[data-lgt]")){e.stopPropagation();foldLegend();return}
   if(s){e.stopPropagation();openSettings(+s.dataset.set)}else if(d){e.stopPropagation();removeInd(+d.dataset.del)}});
 
 /* ---------- indicator list & settings (sheet) ---------- */
@@ -561,7 +597,6 @@ function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Int
 function ivName(t){const n=parseInt(t.k),u=t.k.replace(/\d+/,"");
   const w={m:"minute",h:"hour",d:"day",w:"week",M:"month"}[u]||"";return`${n} ${w}${n>1?"s":""}`}
 function syncAuto(){if(!CH.chart)return;
-  (CH.lock||[]).forEach(i=>{try{const ps=CH.chart.priceScale("right",i);if(!ps.options().autoScale)ps.applyOptions({autoScale:true})}catch(e){}});
   if(CH.main&&CH.bars.length){const h=CH.chart.paneSize(0).height,p=CH.main.coordinateToPrice(h/2);// safety net: never leave the candles off the scale
     if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale;
   document.querySelectorAll('[data-sc="auto"],#cg-auto').forEach(b=>b.classList.toggle("on",!!a));
@@ -673,7 +708,7 @@ function loadDraw(){D.list=[];D.sel=null;D.pend=null;try{D.list=JSON.parse(local
 loadDraw();
 try{Object.assign(D,{hide:!!S.dHide,magnet:!!S.dMag})}catch(e){}
 // every saved change goes on the undo list (for this stock, until the page is reloaded)
-const dstore=()=>{try{const k="ig-draw:"+S.sym.key;if(D.list.length)localStorage.setItem(k,JSON.stringify(D.list));else localStorage.removeItem(k)}catch(e){}};
+const dstore=()=>{try{const k="ig-draw:"+S.sym.key;if(D.list.length)localStorage.setItem(k,JSON.stringify(D.list));else localStorage.removeItem(k)}catch(e){}mirror()};
 const dsave=()=>{const cur=JSON.stringify(D.list);if(cur!==D.last){D.past.push(D.last);if(D.past.length>100)D.past.shift();D.fut=[];D.last=cur}dstore();histUI()};
 function histUI(){const u=q("#cg-undo"),r=q("#cg-redo");if(u)u.disabled=!(D.past&&D.past.length);if(r)r.disabled=!(D.fut&&D.fut.length)}
 function dHist(d){const from=d<0?D.past:D.fut,to=d<0?D.fut:D.past;if(!from||!from.length)return;to.push(D.last);D.last=from.pop();
@@ -706,7 +741,8 @@ function alpha(c,a){const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return c;const n=p
 class DrawPrim{
   constructor(){const self=this;this.pv={zOrder:()=>"top",renderer:()=>({draw:t=>self.draw(t)})}}
   attached(x){this.req=x.requestUpdate}detached(){this.req=null}
-  updateAllViews(){}paneViews(){return[this.pv]}
+  updateAllViews(){this.dirty=true}paneViews(){return[this.pv]}
+  priceAxisViews(){if(this.dirty||!this.av){this.dirty=false;this.av=stackLabels().map(o=>({coordinate:()=>o.y,text:()=>o.t,textColor:()=>o.fg,backColor:()=>o.bg,visible:()=>true,tickVisible:()=>false}))}return this.av}
   draw(target){if(!CH.main||!CH.bars.length)return;const items=D.hide?[]:D.list.slice();
     if(D.pend)items.push({...D.pend,pts:[D.pend.pts[0],D.hover||D.pend.pts[0]],_pre:1});
     const fg=colors().ink,bg=colors().bg;
@@ -714,7 +750,7 @@ class DrawPrim{
       for(const d of items){const P=d.pts.map(p=>[xOf(p),yOf(p)]);if(P.some(q=>q[0]==null||q[1]==null))continue;
         const c=d.c==="#111111"?fg:d.c,w=d.w||2,sel=D.sel===d.id;x.strokeStyle=c;x.fillStyle=c;x.lineWidth=w;x.setLineDash(d._pre?[5,4]:[]);const[a,b]=P;
         x.beginPath();
-        if(d.type==="hline"){x.moveTo(0,a[1]);x.lineTo(m.width,a[1]);x.stroke();tag(x,fp(d.pts[0].p),m.width-6,a[1]-4,c,"right")}
+        if(d.type==="hline"){x.moveTo(0,a[1]);x.lineTo(m.width,a[1]);x.stroke();if(d._pre)tag(x,fp(d.pts[0].p),m.width-6,a[1]-4,c,"right")}
         else if(d.type==="vline"){x.moveTo(a[0],0);x.lineTo(a[0],m.height);x.stroke()}
         else if(d.type==="trend"){x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke()}
         else if(d.type==="ray"){const dx=b[0]-a[0],dy=b[1]-a[1],k=dx||dy?(m.width+m.height)*4/Math.hypot(dx,dy):0;x.moveTo(a[0],a[1]);x.lineTo(a[0]+dx*k,a[1]+dy*k);x.stroke()}
@@ -735,6 +771,28 @@ function tag(x,t,px,py,col,al,box){x.textAlign=al;x.textBaseline="bottom";if(box
 function attachDraw(){if(!CH.main)return;if(!CH.dp)CH.dp=new DrawPrim();if(CH.dpOn===CH.main)return;
   try{CH.dpOn&&CH.dpOn.detachPrimitive(CH.dp)}catch(e){}CH.main.attachPrimitive(CH.dp);CH.dpOn=CH.main}
 const redraw=()=>CH.dp&&CH.dp.req&&CH.dp.req();
+/* Price labels on the price column, like TradingView: one label per line (Gann levels, horizontal lines), in price order,
+   moved apart just enough that none covers another. The last price label stays on its price; the others make room for it. */
+function solid(c,a){const m=/^#([0-9a-f]{6})$/i.exec(c),b=/^#([0-9a-f]{6})$/i.exec(colors().bg)||[0,"ffffff"];if(!m)return c;
+  const n=parseInt(m[1],16),k=parseInt(b[1],16),mix=(x,y)=>Math.round(x*a+y*(1-a));
+  return`rgb(${mix(n>>16,k>>16)},${mix((n>>8)&255,(k>>8)&255)},${mix(n&255,k&255)})`}
+function lum(c){const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return .5;const n=parseInt(m[1],16);return(.299*(n>>16)+.587*((n>>8)&255)+.114*(n&255))/255}
+function lblH(){return Math.round(12*1.5)+1}
+function stackLabels(){const out=[],m=CH.main;if(!m||!CH.chart||!CH.bars.length)return out;const H=CH.chart.paneSize(0).height,c=colors();
+  const add=(p,t,bg,fg)=>{const y=m.priceToCoordinate(p);if(y==null||!isFinite(y)||y<0||y>H)return;out.push({y,y0:y,t,bg,fg})};
+  const g=CH.gp&&CH.gpOn&&CH.gp.inst;
+  if(g){const p=instP(g);if(p.lab&&!p.whole)for(const l of CH.gp.lv||[])add(l.p,fp(l.p),solid(instC(g,l.ci),Math.min(1,Math.max(.4,gOp(p,l.ci)*1.8))),c.ink)}
+  if(!D.hide)for(const d of D.list)if(d.type==="hline"&&d.pts&&d.pts[0]){const bg=d.c==="#111111"?c.ink:d.c;add(d.pts[0].p,fp(d.pts[0].p),bg,lum(bg)>.6?"#131722":"#fff")}
+  if(!out.length)return out;
+  out.sort((a,b)=>a.y-b.y);const h=lblH(),half=h/2;
+  let fy=null;try{const lv=m.dataByIndex(1e9,-1);const v=lv&&(lv.close??lv.value);if(v!=null)fy=m.priceToCoordinate(v)}catch(e){}
+  if(fy!=null&&(fy<-half||fy>H+half))fy=null;
+  const up=fy==null?[]:out.filter(o=>o.y<fy),dn=fy==null?out:out.filter(o=>o.y>=fy);
+  let lim=half;for(const o of up){o.y=Math.max(o.y,lim);lim=o.y+h}// keep them on the screen...
+  lim=fy-h;for(let i=up.length-1;i>=0;i--){up[i].y=Math.min(up[i].y,lim);lim=up[i].y-h}// ...but never over each other or the last price
+  lim=H-half;for(let i=dn.length-1;i>=0;i--){dn[i].y=Math.min(dn[i].y,lim);lim=dn[i].y-h}
+  lim=fy==null?-1e9:fy+h;for(const o of dn){o.y=Math.max(o.y,lim);lim=o.y+h}
+  return out}
 function hint(t){const h=q("#cg-hint");h.textContent=t||"";h.classList.toggle("on",!!t)}
 function setTool(t){D.tool=t;D.pend=null;D.hover=null;if(t)D.sel=null;drawUI();
   const n=t&&DTOOLS.find(x=>x[0]===t);hint(n?(n[2]===1?`Tap the chart to place the ${n[1].toLowerCase()}`:"Tap the first point"):"");redraw()}
@@ -813,6 +871,7 @@ function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScal
   syncAuto()}
 function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
   CH.chart.priceScale("right",0).applyOptions({autoScale:true});
+  S.inds.forEach(x=>delete x.sc);save();
   CH.chart.panes().forEach((p,i)=>{if(i)try{CH.chart.priceScale("right",i).applyOptions({autoScale:true})}catch(e){}});
   ts.applyOptions({barSpacing:7,rightOffset:14});ts.scrollToRealTime();sizePanes();syncAuto();toast("Chart reset")}
 /* ---------- lifecycle ---------- */
@@ -834,8 +893,11 @@ function create(){
     q("#cg-latest").classList.toggle("on",r.to<CH.bars.length-3);
     if(r.from<60)loadOlder()});
   // after a drag on the price column (or a panel divider) the Auto button and panel legends follow
-  const after=()=>setTimeout(()=>{syncAuto();legend()},60);
-  ["pointerup","touchend","wheel","dblclick"].forEach(ev=>el.addEventListener(ev,after,{passive:true}));
+  const after=()=>setTimeout(()=>{keepSc();syncAuto();legend()},60);
+  ["wheel","dblclick"].forEach(ev=>el.addEventListener(ev,after,{passive:true}));
+  // the finger or mouse can be let go anywhere on the page (often past the chart's edge), so the release is caught on the whole page
+  let down=false;["pointerdown","touchstart"].forEach(ev=>el.addEventListener(ev,()=>{down=true},{passive:true}));
+  ["pointerup","touchend","pointercancel","touchcancel"].forEach(ev=>document.addEventListener(ev,()=>{if(down){down=false;after()}},{passive:true}));
   new ResizeObserver(()=>requestAnimationFrame(()=>{if(Date.now()-(CH.fitAt||0)<1500)fitPanes();legend()})).observe(el);
   q("#cg-latest").onclick=()=>CH.chart.timeScale().scrollToRealTime();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
