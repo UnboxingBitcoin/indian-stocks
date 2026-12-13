@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>India Gann Screener</title>
 <link rel="icon" id="fav" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Gann India">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="wrap">
@@ -36,7 +36,7 @@
   <section class="view" id="v-chart">
     <div class="cg-card" id="cg-card">
       <div class="cg-top">
-        <button class="cg-sym" id="cg-symb" aria-label="Change stock"><b>NIFTY 50 <i>▾</i></b><span>Nifty 50 · NSE index</span></button>
+        <div class="cg-sym" id="cg-symb"><b>NIFTY 50</b><span>Nifty 50 · NSE index</span></div>
         <div class="cg-px" id="cg-px"></div>
         <span class="cg-live" id="cg-live" title="Live"></span>
         <button class="cg-ib" id="cg-draw" aria-label="Drawing tools" title="Drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/></svg></button>
@@ -52,6 +52,11 @@
         <button class="cg-latest" id="cg-latest" aria-label="Go to latest bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
       </div>
       <div class="cg-tools">
+        <div class="cg-bar cg-bar0">
+          <div class="cg-left"><button class="cg-tg cg-find" id="cg-find" aria-label="Search stocks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="lbl">Search</span></button><button class="cg-tg cg-wlb" id="cg-wlb" aria-label="Watchlists"></button></div>
+          <div class="cg-wheel cg-swheel" id="cg-swheel" role="listbox" aria-label="Swipe up or down to step through the watchlist" tabindex="0"><div class="wh-in"></div></div>
+          <div class="cg-right"><button class="cg-tg cg-star" id="cg-star" aria-label="Add to watchlist">☆</button></div>
+        </div>
         <div class="cg-bar cg-bar1">
           <div class="cg-tf" id="cg-tf"></div>
           <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Swipe up or down to change timeframe" tabindex="0"><div class="wh-in"></div><label class="wh-hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label></div>
@@ -65,8 +70,13 @@
         </div>
       </div>
     </div>
-    <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; Auto puts it back, and Reset puts the whole chart back. Tap the stock name to search any NSE or BSE stock or index. The pencil opens drawing tools: tap a tool, then tap the chart; drawings are kept for each stock. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
+    <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; Auto puts it back, and Reset puts the whole chart back. Search (bottom left) finds any NSE or BSE stock or index; ☆ adds it to the selected watchlist, and the wheel next to Search steps through that list. The pencil opens drawing tools: tap a tool, then tap the chart; drawings are kept for each stock. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
   </section>
+  <!-- Watchlists -->
+  <section class="view" id="v-watch">
+    <div class="section wv" id="wv"><div class="empty">Loading…</div></div>
+  </section>
+
   <section class="view" id="v-scan">
     <div class="section">
       <h2>Cube level scanner</h2>
@@ -117,6 +127,7 @@
 <nav><div class="in">
   <button data-v="indices" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Indices</button>
   <button data-v="chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v3M7 15v6M17 3v6M17 18v3"/><rect x="4.5" y="6" width="5" height="9" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1" fill="currentColor"/></svg>Chart</button>
+  <button data-v="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span class="nl">Watchlist</span><span class="ns">Watch</span></button>
   <button data-v="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>Cubes</button>
   <button data-v="time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Time</button>
   <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
@@ -419,6 +430,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 Promise.all([load(),loadLive()]).then(loadNightly);setInterval(()=>{if(!document.hidden)loadLive()},3*60*1000);setInterval(()=>{if(!document.hidden)load()},5*60*1000);
 </script>
-<script src="chart.js?v=1"></script>
+<script src="chart.js?v=4"></script>
 </body>
 </html>
