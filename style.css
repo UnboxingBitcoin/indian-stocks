@@ -177,7 +177,7 @@ body.wide #msg{display:none}
 .cg-latest.on{display:flex}.cg-latest svg{width:16px;height:16px}
 .cg-card.full{position:fixed;inset:0;z-index:40;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);height:100vh;height:100dvh}
 /* full screen: the bottom pills sit just above the iPhone home bar, with no empty strip under them (user, Dec 13) */
-.cg-card.full .cg-tvb{padding-bottom:max(6px,calc(env(safe-area-inset-bottom) - 16px))}
+.cg-card.full .cg-tvb{padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
 .cg-card.full .cg-plot{flex:1;min-height:0}
 .cg-card.full #cg-chart{height:100%}
 body.chart-full{overflow:hidden}
