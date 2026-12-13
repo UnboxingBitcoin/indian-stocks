@@ -560,7 +560,10 @@ function ivName(t){const n=parseInt(t.k),u=t.k.replace(/\d+/,"");
 function syncAuto(){if(!CH.chart)return;
   (CH.lock||[]).forEach(i=>{try{const ps=CH.chart.priceScale("right",i);if(!ps.options().autoScale)ps.applyOptions({autoScale:true})}catch(e){}});
   if(CH.main&&CH.bars.length){const h=CH.chart.paneSize(0).height,p=CH.main.coordinateToPrice(h/2);// safety net: never leave the candles off the scale
-    if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale,ab=q("#cg-auto");if(ab)ab.classList.toggle("on",!!a)}
+    if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale;
+  document.querySelectorAll('[data-sc="auto"],#cg-auto').forEach(b=>b.classList.toggle("on",!!a));
+  document.querySelectorAll('[data-sc="log"],.cg-more [data-a="log"]').forEach(b=>b.classList.toggle("on",!!S.log));
+  document.querySelectorAll('[data-sc="inv"],.cg-more [data-a="inv"]').forEach(b=>b.classList.toggle("on",!!S.inv))}
 // timeframe wheel: swipe up or down (or use the mouse wheel / arrow keys) to step through the starred timeframes, like TradingView's phone app
 // wheels: swipe up or down (or use the mouse wheel / arrow keys) to step through a list, like TradingView's phone app.
 // TW steps through the starred timeframes, SW through the stocks of the selected watchlist. Both loop.
@@ -830,6 +833,10 @@ function create(){
   q("#cg-latest").onclick=()=>CH.chart.timeScale().scrollToRealTime();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
   q("#cg-tick").onclick=openWatch;
+  // Auto, Log and Invert on the chart itself, bottom right, like TradingView
+  q("#cg-sc").onclick=e=>{const b=e.target.closest("[data-sc]");if(!b)return;const k=b.dataset.sc;
+    if(k==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto();toast("Price column fitted")}
+    else{setScale(k);toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
   q("#cg-reset").onclick=()=>{resetView();toast("Chart reset")};
   q("#cg-undo").onclick=()=>dHist(-1);q("#cg-redo").onclick=()=>dHist(1);
   q("#cg-star").onclick=()=>{const on=wlToggle(S.sym);toast(on?`Added ${S.sym.sym} to ${wl().n}`:`Removed ${S.sym.sym} from ${wl().n}`)};
