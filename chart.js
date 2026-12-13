@@ -679,7 +679,7 @@ const TF_SLOW=IOS?1/0.6:ANDR?1/0.8:1;
 function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k), empty() when the list is empty
   const W={list:[],i:0,off:0,row:o.row||16,o};
   const mod=n=>{const L=W.list.length;return L?((n%L)+L)%L:0};
-  W.draw=()=>{const w=q(sel);if(!w)return;const L=W.list,has=L.includes(o.cur());w.classList.toggle("away",!has&&L.length>0);w.classList.toggle("none",!L.length);
+  W.draw=()=>{const w=q(sel);if(!w)return;const L=W.list,has=L.includes(o.cur());w.classList.toggle("away",(!has||!!(o.idle&&o.idle()))&&L.length>0);w.classList.toggle("none",!L.length);
     w.querySelector(".wh-in").innerHTML=!L.length?`<div class="wh-r on">${esc(o.blank||"")}</div>`:[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[mod(W.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*W.row+W.off}px)">${k?esc(o.lab(k)):""}</div>`}).join("");
     // the same list, large, over the middle of the chart while you swipe
     const v=q("#cg-whov");if(OV===W&&v&&v.classList.contains("on")){const R=42,f=R/W.row;
@@ -691,7 +691,7 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
   W.sync=()=>{const w=q(sel);if(!w)return;W.list=o.keys();let k0=W.list.indexOf(o.cur());if(k0<0&&o.home)k0=W.list.indexOf(o.home());W.i=Math.max(0,k0);W.off=0;W.draw();
     if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
     const step=(d,pop)=>{if(W.list.length<2)return false;if(pop)W.show(1);W.i=mod(W.i+d);W.off=0;W.draw();buzz();tick();if(pop)W.show(0);return true};
-    const commit=()=>{const k=W.list[W.i];if(k&&k!==o.cur())o.set(k)};
+    const commit=()=>{const k=W.list[W.i];if(k&&(k!==o.cur()||o.idle&&o.idle()))o.set(k)};
     w.addEventListener("pointerdown",e=>{y0=e.clientY;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag");W.show(1)});
     w.addEventListener("pointermove",e=>{if(y0==null||W.list.length<2)return;const dy=e.clientY-y0;if(Math.abs(dy)>3)moved=1;
       // finger up = the next item slides into the middle
@@ -710,10 +710,17 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
 // two timeframe wheels: up to 1M on the first, 3D and longer on the second (starred ones, plus the one in use)
 // the first wheel holds timeframes up to 1M, the second 3D and longer; 3D to 1M are on both (the user's ask)
 const inLo=t=>t.sec<=2592000,inHi=t=>t.sec>=259200;
-const tfKeys=hi=>allTfs().filter(t=>(hi?inHi(t):inLo(t))&&(S.fav.includes(t.k)||t.k===S.tf)).map(t=>t.k);
+// starred timeframes in the wheel's range plus the one in use; with fewer than 2 starred there, a default list
+// (wheel 1: the default favourites up to 1M, wheel 2: every built-in 3D and longer), like Crypto Gann
+const tfKeys=hi=>{const A=allTfs(),inR=t=>hi?inHi(t):inLo(t);let L=A.filter(t=>inR(t)&&S.fav.includes(t.k));
+  if(L.length<2)L=(hi?TFS.filter(inHi):TFS.filter(t=>inLo(t)&&FAV0.includes(t.k)));
+  return A.filter(t=>inR(t)&&(L.includes(t)||L.some(z=>z.k===t.k)||t.k===S.tf)).map(t=>t.k)};
+// which wheel is in use: the one turned last (S.tfW, 1 or 2); a timeframe on only one wheel makes that wheel the one in use
+const tfOn=w=>{const t=allTfs().find(z=>z.k===S.tf);if(!t)return w===1;const lo=inLo(t),hi=inHi(t);return lo&&hi?(S.tfW||1)===w:w===(hi?2:1)};
+const tfPick=w=>k=>{S.tfW=w;if(k===S.tf){save();TW.draw();TW2.draw()}else setTf(k)};
 const tfLab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
-const TW=mkWheel("#cg-wheel",{slow:TF_SLOW,keys:()=>tfKeys(false),lab:tfLab,cur:()=>S.tf,home:()=>S.tfLo||"1d",set:k=>setTf(k),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"D",row:19});
-const TW2=mkWheel("#cg-wheel2",{slow:TF_SLOW,keys:()=>tfKeys(true),lab:tfLab,cur:()=>S.tf,home:()=>S.tfHi||"1w",set:k=>setTf(k),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"3D+",row:19});
+const TW=mkWheel("#cg-wheel",{slow:TF_SLOW,keys:()=>tfKeys(false),lab:tfLab,cur:()=>S.tf,home:()=>S.tfLo||"1d",set:tfPick(1),idle:()=>!tfOn(1),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"D",row:19});
+const TW2=mkWheel("#cg-wheel2",{slow:TF_SLOW,keys:()=>tfKeys(true),lab:tfLab,cur:()=>S.tf,home:()=>S.tfHi||"1w",set:tfPick(2),idle:()=>!tfOn(2),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"3D+",row:19});
 // desktop: the starred timeframes as a row at the top left, like TradingView (no wheels)
 function tfRow(){const el=q("#cg-tfrow");if(!el)return;const ks=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);
   el.innerHTML=ks.map(t=>`<button class="tfr-b${t.k===S.tf?" on":""}" data-tf="${t.k}" aria-pressed="${t.k===S.tf}">${esc(t.l)}</button>`).join("")+`<button class="tfr-b tfr-all" data-tfall aria-label="All intervals"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
