@@ -658,6 +658,16 @@ function syncAuto(){if(!CH.chart)return;
 function buzz(){try{if(navigator.vibrate&&navigator.vibrate(8))return;if(!IOS)return;
   const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");l.appendChild(i);
   l.setAttribute("aria-hidden","true");l.style.cssText="position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0";document.body.appendChild(l);l.click();l.remove()}catch(e){}}
+// a soft tick on each wheel step, at 20% volume (the user's ask). Web Audio only starts after a tap, so the first touch wakes it.
+// "ambient" lets the tick mix with any music playing, and the phone's silent switch still mutes it.
+const AU={c:null,b:null};
+function tickInit(){try{if(!AU.c){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}AU.c=new C()}
+  if(AU.c.state!=="running")AU.c.resume().catch(()=>{})}catch(e){}}
+["pointerdown","pointerup","touchend","keydown"].forEach(ev=>document.addEventListener(ev,()=>{if(!AU.c||AU.c.state!=="running")tickInit()},{capture:true,passive:true}));
+function tick(){const c=AU.c;if(!c||c.state!=="running")return;try{
+  if(!AU.b){const n=Math.ceil(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<n;i++){const x=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*x)*.7+(Math.random()*2-1)*.3)*Math.exp(-x*320)}AU.b=b}
+  const s=c.createBufferSource(),g=c.createGain();g.gain.value=.2;s.buffer=AU.b;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
 let OV=null;// the wheel whose big rolling list is over the chart
 // the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
@@ -676,13 +686,13 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
     v.classList.toggle("wide",!!o.wide);clearTimeout(v._t);if(on){OV=W;v.classList.add("on");W.draw()}else v._t=setTimeout(()=>v.classList.remove("on"),450)};
   W.sync=()=>{const w=q(sel);if(!w)return;W.list=o.keys();let k0=W.list.indexOf(o.cur());if(k0<0&&o.home)k0=W.list.indexOf(o.home());W.i=Math.max(0,k0);W.off=0;W.draw();
     if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
-    const step=(d,pop)=>{if(W.list.length<2)return false;if(pop)W.show(1);W.i=mod(W.i+d);W.off=0;W.draw();buzz();if(pop)W.show(0);return true};
+    const step=(d,pop)=>{if(W.list.length<2)return false;if(pop)W.show(1);W.i=mod(W.i+d);W.off=0;W.draw();buzz();tick();if(pop)W.show(0);return true};
     const commit=()=>{const k=W.list[W.i];if(k&&k!==o.cur())o.set(k)};
     w.addEventListener("pointerdown",e=>{y0=e.clientY;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag");W.show(1)});
     w.addEventListener("pointermove",e=>{if(y0==null||W.list.length<2)return;const dy=e.clientY-y0;if(Math.abs(dy)>3)moved=1;
       // finger up = the next item slides into the middle
       // o.slow: more finger travel per step, so the list turns slower
-      const P=W.row*(o.slow||1),d=-Math.round(dy/P),n=mod(i0+d);if(d!==w._d){w._d=d;buzz()}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(o.slow||1)));W.draw()});
+      const P=W.row*(o.slow||1),d=-Math.round(dy/P),n=mod(i0+d);if(d!==w._d){w._d=d;buzz();tick()}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(o.slow||1)));W.draw()});
     const end=e=>{if(y0==null)return;w.classList.remove("drag");
       if(!moved){if(!W.list.length){y0=null;if(o.empty)o.empty();return}
         const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1);else if(o.tap)setTimeout(o.tap,0)}
