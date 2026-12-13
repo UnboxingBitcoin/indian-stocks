@@ -74,3 +74,5 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 - [ ] Watchlists: add, remove, rename, delete, switch; wheel steps through the list; Watchlist tab shows prices and opens the chart.
 - [ ] No errors in the browser console.
 - [ ] chart.js?v and style.css?v bumped in index.html, so phones load the new files (the site can be cached for up to 10 minutes after publishing).
+- 17s. Every step of the timeframe and stock wheels plays a soft tick at 20% volume (Web Audio, ambient session so music keeps playing; the phone's silent switch mutes it). The first tap on the page wakes the sound.
+- 17t. After any chart change, check that dragging and mouse-wheel scrolling on the price column and on indicator panel columns (RSI) still stretch the scale, on phone, iPad and desktop.
