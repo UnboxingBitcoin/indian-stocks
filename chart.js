@@ -504,7 +504,7 @@ function legend(p){
   const plot=q(".cg-plot"),out=[];
   if(CH.chart&&CH.panes&&!S.legMin){const ps=CH.chart.panes(),top0=plot.getBoundingClientRect().top;
     for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;const pe=ps[inst._pane].getHTMLElement&&ps[inst._pane].getHTMLElement();
-      let top;if(pe)top=pe.getBoundingClientRect().top-top0;else{top=0;for(let k=0;k<inst._pane;k++)top+=CH.chart.paneSize(k).height+1}
+      let top;if(pe)top=pe.getBoundingClientRect().top-top0;else{top=0;try{for(let k=0;k<inst._pane;k++)top+=CH.chart.paneSize(k).height+1}catch(e){continue}}// a panel not laid out yet gets its legend on the next draw
       out.push([top+4,"cg-legend cg-plg"+(inst.fold?" fold":""),inst.fold?`<button class="lg-tg min" data-plf="${inst.u}" aria-label="Show ${esc(instName(inst,true))}" aria-expanded="false">${CHEV_D}<span>${esc(DEF(inst.id).short||DEF(inst.id).name)}</span></button>`
         :`<div class="plg-w">${indRow(inst,i)}<button class="lg-tg" data-plf="${inst.u}" aria-label="Fold ${esc(instName(inst,true))}" aria-expanded="true">${CHEV_U}</button></div>`])}}
   const old=[...plot.querySelectorAll(".cg-plg")];
