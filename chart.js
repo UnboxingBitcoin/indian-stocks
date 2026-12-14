@@ -233,7 +233,7 @@ function openWatch(){
     list.innerHTML=W.s.length?W.s.map((x,i)=>`<div class="wl-r${x.key===S.sym.key?" on":""}" data-i="${i}"><button class="wl-go"><span class="sy-s">${esc(x.sym)}</span><span class="sy-n">${esc(x.name)}</span><span class="sy-x">${exLab(x)}</span></button><button class="wl-up" aria-label="Move ${esc(x.sym)} up" ${i?"":"disabled"}>↑</button><button class="wl-x" aria-label="Remove ${esc(x.sym)}">✕</button></div>`).join("")
       :`<div class="pk-e">This list is empty. Add stocks with the button below, or with ☆ next to any stock in the search.</div>`;
     const on=inWl(S.sym.key);cur.textContent=on?`★ ${S.sym.sym} is in this list`:`☆ Add ${S.sym.sym}`;cur.disabled=on;
-    const t=tabs.querySelector(".on");if(t)t.scrollIntoView({block:"nearest",inline:"nearest"})};
+    const t=tabs.querySelector(".on");if(t)t.scrollIntoView({block:"nearest",inline:"nearest"});glide(tabs)};
   tabs.onclick=e=>{const b=e.target.closest(".wl-t");if(!b)return;
     if(b.classList.contains("wl-new")){S.wls.push({n:`Watchlist ${S.wls.length+1}`,s:[]});S.wlc=S.wls.length-1;save();stockBar();draw();nm.focus();nm.select();return}
     S.wlc=+b.dataset.i;save();stockBar();draw()};
@@ -536,8 +536,15 @@ function pxNow(){if(!CH.bars.length)return null;const b=CH.bars[CH.bars.length-1
   const c=D&&D.prev?D.close/D.prev-1:null,when=D&&D.date===istDate(Date.now())?"Change today":"Change on the last trading day";
   const ab=D&&D.prev?D.close-D.prev:null,p=D?D.close:b.close;
   return{p,cls:"cg-px "+(c==null?"":c>=0?"u":"d"),html:`<span class="p">${fp(p)}</span>${c!=null?`<span class="c" title="${when}"><span class="ca">${ab>=0?"+":"−"}${fp(Math.abs(ab))} (</span>${c>=0?"+":"−"}${Math.abs(c*100).toFixed(2)}%<span class="ca">)</span></span>`:""}`}}
-function header(){const x=pxNow();if(!x)return;
-  document.querySelectorAll(".cg-px").forEach(el=>{if(el.className!==x.cls)el.className=x.cls;if(el._h!==x.html){el._h=x.html;el.innerHTML=x.html}});
+// a new live price rolls in digit by digit (up from below when it rose, down from above when it fell) and flashes green or red (Dec 14)
+function rollPx(p,o,n,up){if(!p)return;p.classList.remove("fu","fd");void p.offsetWidth;p.classList.add(up?"fu":"fd");
+  if(o.length===n.length){let k=0;p.innerHTML=[...n].map((c,i)=>c===o[i]||!/\d/.test(c+o[i])?esc(c)
+    :`<span class="dg ${up?"u":"d"}" style="--d:${(k++)*40}ms"><span class="dn">${c}</span><span class="do" aria-hidden="true">${esc(o[i])}</span></span>`).join("")}
+  clearTimeout(p._rt);p._rt=setTimeout(()=>{if(p.isConnected){p.textContent=n;p.classList.remove("fu","fd")}},900)}
+function header(){const x=pxNow();if(!x)return;const L=CH.pxL,k=S.sym.key+"|"+S.tf,t=fp(x.p);
+  const roll=L&&L.k===k&&L.p!==x.p&&!RM()?{o:L.t,up:x.p>L.p}:null;if(!L||L.k!==k||L.p!==x.p)CH.pxL={k,p:x.p,t};
+  document.querySelectorAll(".cg-px").forEach(el=>{if(el.className!==x.cls)el.className=x.cls;if(el._h!==x.html){el._h=x.html;el.innerHTML=x.html}
+    if(roll)rollPx(el.querySelector(".p"),roll.o,t,roll.up)});
   const ti=CH.on?`${fp(x.p)} ${S.sym.sym} · India Gann`:"India Gann";if(document.title!==ti)document.title=ti}
 const CHEV_U=`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   CHEV_D=`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -565,8 +572,8 @@ function addInd(id){const d=DEF(id);if(!d)return;
 function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x=S.inds[i];
   if(x.id==="gann")S.gannP={p:x.p,c:x.c};
   // take its lines off the chart first: the rebuild only clears indicators that are still in the list
-  if(CH.chart)(x._s||[]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});x._s=null;x._pane=null;S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
-function sheet(title,body,wide){closeSheet();const w=document.createElement("div");w.className="cg-sheet";
+  if(CH.chart)(x._s||[]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});x._s=null;x._pane=null;S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet:not(.out)"))renderPicker()}
+function sheet(title,body,wide){closeSheet(true);const w=document.createElement("div");w.className="cg-sheet";
   w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
   w.querySelector(".cg-sh-b").append(...[body].flat());let downOut=false;w.addEventListener("pointerdown",e=>{downOut=e.target===w});
   // close on a tap outside only when the finger also went down outside: a sheet that moves under the finger (keyboard opening) must not close
@@ -574,25 +581,28 @@ function sheet(title,body,wide){closeSheet();const w=document.createElement("div
   document.body.appendChild(w);document.body.classList.add("cg-sheet-on");
   if(w.querySelector(".pk-q")&&matchMedia("(max-width:699px)").matches)w.classList.add("top");vvFit();return w}
 // keep sheets inside the part of the screen the on-screen keyboard leaves free
-function vvFit(){const w=q(".cg-sheet"),v=window.visualViewport;if(!w)return;
+function vvFit(){const w=q(".cg-sheet:not(.out)"),v=window.visualViewport;if(!w)return;
   if(!v){w.style.removeProperty("--vvh");w.style.removeProperty("--vvt");return}
   w.style.setProperty("--vvt",Math.max(0,v.offsetTop)+"px");w.style.setProperty("--vvh",v.height+"px");
   const a=document.activeElement;if(a&&w.contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&v.height<innerHeight*.85)requestAnimationFrame(()=>a.scrollIntoView({block:"nearest"}))}
+addEventListener("resize",()=>{const g=q("#cg-tfrow");if(g){g._gl=null;glide(g)}});
 if(window.visualViewport){visualViewport.addEventListener("resize",vvFit);visualViewport.addEventListener("scroll",vvFit)}
 // Typing on a touch screen: lift the sheet to the top half, whatever the browser reports about the keyboard.
 // Some Android browsers and app wrappers (WebView) never report the keyboard, so measuring it alone is not enough.
 const isTyping=e=>e&&/^(INPUT|TEXTAREA)$/.test(e.tagName)&&!/^(checkbox|radio|color|range|button|submit)$/.test(e.type);
 const coarse=()=>matchMedia("(pointer:coarse)").matches;
-document.addEventListener("focusin",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w||!isTyping(e.target)||!coarse())return;
+document.addEventListener("focusin",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet:not(.out)");if(!w||!isTyping(e.target)||!coarse())return;
   w.classList.add("kb");const f=e.target;setTimeout(()=>{f.scrollIntoView({block:"nearest"});vvFit()},60);setTimeout(()=>f.scrollIntoView({block:"nearest"}),400)});
-document.addEventListener("focusout",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w)return;
+document.addEventListener("focusout",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet:not(.out)");if(!w)return;
   setTimeout(()=>{if(!isTyping(document.activeElement)||!w.contains(document.activeElement))w.classList.remove("kb")},400)});
-function closeSheet(){const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on")}
+// a closed sheet slides down and fades (Dec 14, from Animate UI); at once when replaced, or when the phone asks for less motion
+function closeSheet(now){const w=q(".cg-sheet:not(.out)");document.body.classList.remove("cg-sheet-on");if(!w)return;
+  if(now||RM()){w.remove();return}w.classList.add("out");setTimeout(()=>w.remove(),210)}
 const h2el=html=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstElementChild};
 const GROUPS=[["gann","Gann"],["over","On the price"],["pane","In their own panel"]];
 let pickQ="";
 function renderPicker(){
-  const w=q(".cg-sheet .cg-pick");if(!w)return;const L=(window.IND||[]),qq=pickQ.trim().toLowerCase();
+  const w=q(".cg-sheet:not(.out) .cg-pick");if(!w)return;const L=(window.IND||[]),qq=pickQ.trim().toLowerCase();
   const act=S.inds.map(x=>`<div class="pk-a"><span class="nm${x.hide?" off":""}">${esc(x.id==="gann"?"Gann Cubes & Squares":x.id==="vol"?"Volume":instName(x))}</span>
     <button class="pk-b" data-eye="${x.u}">${x.hide?"Show":"Hide"}</button>${x.id==="vol"?"":`<button class="pk-b" data-set="${x.u}">Settings</button>`}<button class="pk-b" data-del="${x.u}" aria-label="Remove">✕</button></div>`).join("");
   let list="";for(const[g,gn]of GROUPS){const it=L.filter(d=>d.group===g&&(!qq||(d.name+" "+(d.short||"")).toLowerCase().includes(qq)));if(!it.length)continue;
@@ -609,7 +619,18 @@ function openPicker(){
     else if(dl){e.stopPropagation();removeInd(+dl.dataset.del)}};
   renderPicker();if(innerWidth>=700)inp.focus()}
 function toast(t){let el=q(".cg-toast");if(!el){el=document.createElement("div");el.className="cg-toast";document.body.appendChild(el)}
-  el.textContent=t;el.classList.add("on");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("on"),1400)}
+  // slides up into place and on up and away (Dec 14); a new toast starts again from below
+  if(!el.classList.contains("on")){el.style.transition="none";el.classList.remove("out");void el.offsetWidth;el.style.transition=""}
+  el.textContent=t;el.classList.add("on");clearTimeout(el._t);el._t=setTimeout(()=>{el.classList.remove("on");el.classList.add("out")},1400)}
+// less motion when the phone or computer asks for it: no slides, rolls, shakes or glides
+const RM=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+// a highlight that glides from the old choice to the new one in a row of choices (timeframes, chart type, watchlists)
+function glide(g){if(!g)return;let h=g.querySelector(":scope>.gl-hl");const on=g.querySelector(":scope>.on");
+  if(RM()||!on){g.classList.remove("gl");if(h)h.remove();g._gl=null;return}
+  const r={x:on.offsetLeft,y:on.offsetTop,w:on.offsetWidth,h:on.offsetHeight};if(!r.w)return;
+  if(!h){h=document.createElement("i");h.className="gl-hl";h.setAttribute("aria-hidden","true");g.prepend(h)}g.classList.add("gl");
+  const at=v=>({transform:`translate(${v.x}px,${v.y}px)`,width:v.w+"px",height:v.h+"px"}),o=g._gl;Object.assign(h.style,at(r));
+  if(o&&h.animate&&(o.x!==r.x||o.y!==r.y||o.w!==r.w))h.animate([at(o),at(r)],{duration:240,easing:"cubic-bezier(.3,.7,.2,1)"});g._gl=r}
 const wSel=(ci,cur)=>`<select class="st-w" data-w="${ci}" aria-label="Line thickness">${[1,1.5,2,3,4].map(v=>`<option value="${v}" ${v==cur?"selected":""}>${v} px</option>`).join("")}</select>`;
 function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id);if(!d)return;
   inst.p=inst.p||{};inst.c=inst.c||[];const p=instP(inst);let h="";
@@ -783,7 +804,7 @@ const TW2=mkWheel("#cg-wheel2",{slow:TF_SLOW,keys:()=>tfKeys(true),lab:tfLab,cur
 // desktop: the starred timeframes as a row at the top left, like TradingView (no wheels)
 function tfRow(){const el=q("#cg-tfrow");if(!el)return;const ks=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);
   el.innerHTML=ks.map(t=>`<button class="tfr-b${t.k===S.tf?" on":""}" data-tf="${t.k}" aria-pressed="${t.k===S.tf}">${esc(t.l)}</button>`).join("")+`<button class="tfr-b tfr-all" data-tfall aria-label="All intervals"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
-  el.onclick=e=>{const b=e.target.closest("[data-tf]");if(b){setTf(b.dataset.tf);return}if(e.target.closest("[data-tfall]"))openIntervals()}}
+  el.onclick=e=>{const b=e.target.closest("[data-tf]");if(b){setTf(b.dataset.tf);return}if(e.target.closest("[data-tfall]"))openIntervals()};glide(el)}
 const swList=()=>{const L=wl().s;return L.some(x=>x.key===S.sym.key)?L:[S.sym].concat(L)};
 const SW=mkWheel("#cg-swheel",{slow:IOS?1/0.7:1,keys:()=>swList().map(x=>x.key),lab:k=>{const x=swList().find(z=>z.key===k);return x?x.sym:""},
   cur:()=>S.sym.key,set:k=>{const x=swList().find(z=>z.key===k);if(x)setSym(x)},tap:()=>openSearch(),row:19,wide:1});
@@ -809,11 +830,11 @@ function openMore(){
 <div class="mo-g">Timeframe</div><div class="mo-list"><button data-a="iv">All intervals and favourites</button></div>
 <div class="mo-g">Account</div><div class="mo-list"><button data-a="nostr">${window.igSync?esc(igSync.label()):"Nostr sign-in"}</button></div>
 <div class="mo-g">View</div><div class="mo-list"><button data-a="reset">Reset chart</button></div></div>`);
-  sheet("Chart",body);syncAuto();
+  sheet("Chart",body);syncAuto();glide(body.querySelector(".mo-ty"));
   const star=()=>{const b=body.querySelector('[data-a="star"]'),on=inWl(S.sym.key);b.textContent=on?`★ Remove ${S.sym.sym} from ${wl().n}`:`☆ Add ${S.sym.sym} to ${wl().n}`};star();
   body.onclick=e=>{const t=e.target.closest("[data-ty]");
     if(t){const v=snapView();S.type=t.dataset.ty;save();mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true));
-      body.querySelectorAll("[data-ty]").forEach(x=>x.classList.toggle("on",x===t));return}
+      body.querySelectorAll("[data-ty]").forEach(x=>x.classList.toggle("on",x===t));glide(t.parentElement);return}
     const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
     if(a==="log"||a==="inv"){setScale(a);b.classList.toggle("on",!!S[a])}
     else if(a==="auto")autoAll();
@@ -838,7 +859,7 @@ function setFull(on,fromPop){const card=q("#cg-card");if(!card)return;const was=
   if(CH.chart){CH.chart.applyOptions({handleScroll:{vertTouchDrag:on}});sizePanes()}
   if(on)history.pushState({cgFull:1},"");else if(!fromPop&&history.state&&history.state.cgFull)history.back()}
 window.addEventListener("popstate",()=>setFull(false,true));
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(q(".cg-sheet"))closeSheet();else if(D.tool||D.sel||D.pend)return;else setFull(false)}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(q(".cg-sheet:not(.out)"))closeSheet();else if(D.tool||D.sel||D.pend)return;else setFull(false)}});
 
 /* ---------- drawing tools ----------
    Drawings are kept in absolute time (UTC seconds) and price, so they stay put
@@ -1133,7 +1154,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="India Gann"}
 // for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
-window.IG={S,save,toast,sheet,closeSheet,h2el,esc,
+window.IG={S,save,toast,sheet,closeSheet,h2el,esc,hdr:()=>header(),
   ref:()=>({chart:CH.chart,main:CH.main,sym:S.sym,last:CH.bars&&CH.bars.length?CH.bars[CH.bars.length-1].close:null,drawing:!!(D.tool||D.pend)}),
   apply(w,key){if(w==="d"){if(key===S.sym.key&&CH.chart){loadDraw();drawAll()}return}
     const tf0=window.IG._tf;norm();

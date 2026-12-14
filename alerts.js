@@ -74,13 +74,13 @@ async function checkFired(force){if(!A.list.length||(!force&&Date.now()-firedAt<
   try{const r=await fetch(FIRED_URL+"?t="+Math.floor(Date.now()/60000),{cache:"no-store"});if(!r.ok)return;
     const ids=(await r.json()).ids||{};const hit=A.list.filter(a=>ids[a.id]);if(!hit.length)return;
     hit.forEach(a=>A.hist.unshift(Object.assign({},a,{ft:ids[a.id][0]*1000,fp:ids[a.id][1]})));
-    A.hist=A.hist.slice(0,30);A.list=A.list.filter(a=>!ids[a.id]);changed();
+    A.hist=A.hist.slice(0,30);A.list=A.list.filter(a=>!ids[a.id]);changed();ring();
     toast(hit.length>1?`${hit.length} alerts went off`:`${hit[0].sym} alert at ${money(hit[0].p)} went off`)}
   catch(e){}}
 
 /* ---------- set, change, delete ---------- */
 function add(p){p=+p;const s=cur();if(!(p>0)||!s.key)return false;p=tick(p);const last=lastPx();
-  A.list.push({id:uid(),sym:s.sym,name:s.name||s.sym,key:s.key,ex:s.ex,p,dir:last&&p<last?"down":"up",at:Date.now()});changed();
+  A.list.push({id:uid(),sym:s.sym,name:s.name||s.sym,key:s.key,ex:s.ex,p,dir:last&&p<last?"down":"up",at:Date.now()});changed();ring();
   toast(`Alert set: ${s.sym} at ${money(p)}`+(ready()?"":". Open the bell to turn on notifications"));return true}
 function edit(id,p){const a=A.list.find(x=>x.id===id);if(!a||!(p>0))return;p=tick(p);
   const last=a.key===cur().key?lastPx():null,dir=last?(p<last?"down":"up"):a.dir;// another stock: its price isn't loaded, so the side stays
@@ -108,6 +108,10 @@ function cross(p){if(p&&p.point&&(p.paneIndex||0)===0)show(p.point.y);else if(!c
 function tap(p){if(p&&p.point&&(p.paneIndex||0)===0)show(p.point.y)}
 
 /* ---------- the bell and its sheet ---------- */
+// the bell shakes once and its count bounces when an alert is set or goes off (Dec 14); not when the phone asks for less motion
+function ring(){const b=document.getElementById("cg-alerts");if(!b||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  [b,b.querySelector(".cg-al-n")].forEach(e=>{if(!e)return;e.classList.remove("ring");void e.offsetWidth;e.classList.add("ring")});
+  clearTimeout(ring.t);ring.t=setTimeout(()=>b.querySelectorAll(".ring").forEach(e=>e.classList.remove("ring"))||b.classList.remove("ring"),900)}
 function badge(){const b=document.getElementById("cg-alerts");if(!b)return;let n=b.querySelector(".cg-al-n");
   const c=A.list.length;if(!c){if(n)n.remove();return}if(!n){n=document.createElement("span");n.className="cg-al-n";b.appendChild(n)}n.textContent=c>99?"99+":c}
 function setStatus(m){status=m;const s=box&&box.querySelector(".al-status");if(s)s.textContent=m}
@@ -155,7 +159,7 @@ function render(){if(!box||!box.isConnected)return;const s=cur(),last=lastPx(),t
     try{const res=await fetch("https://ntfy.sh/",{method:"POST",body:JSON.stringify({topic:v,title:"Test from India Gann",message:"Price alerts will arrive like this.",tags:["bell"]})});
       toast(res.ok?"Test sent. Check ntfy":"ntfy said no ("+res.status+")")}catch(e){toast("Couldn't reach ntfy")}}}
 
-window.igAlerts={open,cross,tap,hide,add,badge,_A:()=>A,pull,checkFired,render};
+window.igAlerts={open,cross,tap,hide,add,badge,ring,_A:()=>A,pull,checkFired,render};
 badge();
 // keep in step: read the list when signed in, look for alerts that went off now and then
 let tries=0;const boot=()=>{if(signedIn()&&topic())pull();else if(tries++<20)setTimeout(boot,1500)};setTimeout(boot,1500);

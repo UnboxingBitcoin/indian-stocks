@@ -647,3 +647,56 @@ html[data-theme=noir] .ns-btn{color:#000}
 .al-status{margin:8px 2px 0;min-height:16px}
 .ns-link:disabled{opacity:.4;cursor:default}
 html[data-theme=noir] .cg-al-n{color:#000}
+
+/* ===== Dec 14: motion from Animate UI (user: "Add all five"), all off when the phone or computer asks for less motion ===== */
+/* 1. sheets slide up with a soft fade, and slide back down when closed (from the top on a phone's search sheet; a small pop on wide screens) */
+@media (prefers-reduced-motion:no-preference){
+  .cg-sheet{animation:cgShFade .22s ease-out both}
+  .cg-sheet .cg-sh{animation:cgShUp .3s cubic-bezier(.2,.8,.2,1) both}
+  .cg-sheet.top .cg-sh{animation-name:cgShDown}
+  .cg-sheet.out{animation:cgShFadeOut .2s ease-in both;pointer-events:none}
+  .cg-sheet.out .cg-sh{animation:cgShUpOut .2s ease-in both}
+  .cg-sheet.top.out .cg-sh{animation-name:cgShDownOut}
+}
+@media (prefers-reduced-motion:no-preference) and (min-width:700px){
+  .cg-sheet .cg-sh{animation-name:cgShPop}.cg-sheet.out .cg-sh{animation-name:cgShPopOut}}
+@keyframes cgShFade{from{background:rgba(0,0,0,0)}}
+@keyframes cgShFadeOut{to{background:rgba(0,0,0,0)}}
+@keyframes cgShUp{from{transform:translateY(40px);opacity:0}}
+@keyframes cgShUpOut{to{transform:translateY(40px);opacity:0}}
+@keyframes cgShDown{from{transform:translateY(-40px);opacity:0}}
+@keyframes cgShDownOut{to{transform:translateY(-40px);opacity:0}}
+@keyframes cgShPop{from{transform:translateY(14px) scale(.97);opacity:0}}
+@keyframes cgShPopOut{to{transform:translateY(14px) scale(.97);opacity:0}}
+/* 2. the live price rolls digit by digit and flashes green or red */
+.cg-px .p .dg{display:inline-block;position:relative;clip-path:inset(0 -2px)}
+.cg-px .p .dg .dn{display:inline-block;animation:dgIn .42s cubic-bezier(.2,.8,.2,1) var(--d) both}
+.cg-px .p .dg .do{position:absolute;left:0;top:0;animation:dgOut .42s cubic-bezier(.2,.8,.2,1) var(--d) both}
+.cg-px .p .dg.d .dn{animation-name:dgInD}.cg-px .p .dg.d .do{animation-name:dgOutD}
+@keyframes dgIn{from{transform:translateY(100%)}to{transform:none}}
+@keyframes dgOut{from{transform:none}to{transform:translateY(-100%)}}
+@keyframes dgInD{from{transform:translateY(-100%)}to{transform:none}}
+@keyframes dgOutD{from{transform:none}to{transform:translateY(100%)}}
+.cg-px .p.fu,.cg-px .p.fd{border-radius:4px}
+.cg-px .p.fu{animation:pxFu .85s ease-out}.cg-px .p.fd{animation:pxFd .85s ease-out}
+@keyframes pxFu{from{background:rgba(8,153,129,.32)}to{background:rgba(8,153,129,0)}}
+@keyframes pxFd{from{background:rgba(242,54,69,.3)}to{background:rgba(242,54,69,0)}}
+/* 3. the bell shakes once and its count bounces */
+#cg-alerts.ring>svg{animation:bellShake .62s ease-in-out;transform-origin:50% 12%}
+.cg-al-n.ring{animation:alnPop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bellShake{0%,100%{transform:none}15%{transform:rotate(16deg)}30%{transform:rotate(-14deg)}45%{transform:rotate(10deg)}60%{transform:rotate(-6deg)}75%{transform:rotate(3deg)}}
+@keyframes alnPop{0%{transform:scale(1)}35%{transform:scale(1.45)}100%{transform:scale(1)}}
+/* 4. a highlight glides between choices: desktop timeframes, chart type, watchlist pills (glide() in chart.js places it) */
+.gl{position:relative}
+.gl>:not(.gl-hl){position:relative;z-index:1;transition:color .2s}
+.gl>.gl-hl{position:absolute;left:0;top:0;z-index:0;pointer-events:none;border-radius:6px}
+#cg-tfrow.gl>.on{background:transparent}#cg-tfrow>.gl-hl{background:var(--ink)}
+.mo-ty.gl>.on{background:transparent;border-color:transparent}.mo-ty>.gl-hl{background:var(--tv);border-radius:8px}
+.wl-tabs.gl>.on{background:transparent;border-color:transparent}.wl-tabs>.gl-hl{background:var(--tv);border-radius:16px}
+/* 5. toasts slide up into place, then on up and away */
+@media (prefers-reduced-motion:no-preference){
+  .cg-toast{transform:translateX(-50%) translateY(16px);transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .22s}
+  .cg-toast.out{transform:translateX(-50%) translateY(-16px)}}
+@media (prefers-reduced-motion:reduce){
+  .cg-toast,.cg-toast.out{transform:translateX(-50%);transition:opacity .15s}
+  .cg-px .p .dg .dn,.cg-px .p .dg .do,.cg-px .p.fu,.cg-px .p.fd,#cg-alerts.ring>svg,.cg-al-n.ring{animation:none}}
