@@ -10,6 +10,7 @@ self.__lwcZoom=2.1;self.__lwcScale=1.4;
 const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=1";
 const UPX="https://api.upstox.com/v3/historical-candle/";
 const SYMS="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/syms.json";
+const MEMB="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/members.json";// each index's stocks, built daily with the stock list
 const UP="#26a69a",DN="#ef5350",BLUE="#2962ff";
 const IST=19800000,SESS=555;// IST is UTC+5:30; the session opens at 9:15 (555 minutes after midnight)
 const DEF_SYM={sym:"NIFTY 50",name:"Nifty 50",key:"NSE_INDEX|Nifty 50",ex:"I"};
@@ -176,6 +177,21 @@ function findSym(s){if(!SY.rows||!s)return null;const u=String(s).trim().toUpper
 function search(qq){const L=SY.rows||[],u=qq.trim().toUpperCase();if(!u)return[];
   const a=[],b=[],c=[];for(const x of L){if(x.sym===u)a.push(x);else if(x.sym.startsWith(u))b.push(x);else if(x.name.toUpperCase().includes(u)||x.sym.includes(u))c.push(x)}
   b.sort((x,y)=>x.sym.length-y.sym.length);return a.concat(b,c).slice(0,60)}
+/* One built-in watchlist per index holding its stocks (Nifty 50, Nifty IT…), from NSE's official lists, placed after
+   the Indices list. Each is added once (S.ixAdd), so a deleted one stays deleted, and its stocks follow NSE's list
+   when the index changes. Renaming or reordering is kept; only a change of members replaces the stocks. */
+function ixLists(){if(SY.ixP)return SY.ixP;
+  return SY.ixP=Promise.all([loadSyms(),getJSON(MEMB+"?d="+istDate(Date.now()))]).then(([rows,j])=>{
+    const by=new Map(rows.map(x=>[x.key,x])),cur=wl();if(!S.ixAdd||typeof S.ixAdd!=="object")S.ixAdd={};
+    let pos=S.wls.findIndex(w=>w.n==="Indices"&&!w.ix)+1,ch=0;
+    for(const ix of IDX_WL){const ks=j&&j.idx&&j.idx[ix.key];if(!Array.isArray(ks))continue;
+      const s=ks.map(k=>by.get(k)).filter(Boolean).map(x=>({sym:x.sym,name:x.name,key:x.key,ex:x.ex}));if(s.length<5)continue;
+      const w=S.wls.find(w=>w.ix===ix.key);
+      if(w){const a=new Set(w.s.map(x=>x.key));if(a.size!==s.length||s.some(x=>!a.has(x.key))){w.s=s;ch=1}pos=S.wls.indexOf(w)+1;continue}
+      if(S.ixAdd[ix.key])continue;
+      S.ixAdd[ix.key]=1;S.wls.splice(pos++,0,{n:ix.name,ix:ix.key,s});ch=1}
+    if(ch){S.wlc=Math.max(0,S.wls.indexOf(cur));save();stockBar()}
+  }).catch(()=>{SY.ixP=null})}
 const wl=()=>S.wls[S.wlc];
 const inWl=k=>wl().s.some(x=>x.key===k);
 function wlToggle(x,on){const L=wl().s,i=L.findIndex(z=>z.key===x.key);if(on==null)on=i<0;
@@ -251,7 +267,7 @@ async function wvLoad(force){// fetch prices four at a time; a price stays fresh
   const L=wl().s.filter(x=>force||!WV.qt[x.key]||Date.now()-WV.qt[x.key].at>6e4),g=++WV.busy;let i=0;
   const go=async()=>{while(i<L.length&&g===WV.busy&&WV.on){const x=L[i++];try{WV.qt[x.key]=await quote(x)}catch(e){if(!WV.qt[x.key]||WV.qt[x.key].err)WV.qt[x.key]={err:1,at:Date.now()}}wvRow(x)}};
   await Promise.all([go(),go(),go(),go()])}
-function wvOpen(){WV.on=true;wvDraw();wvLoad();clearInterval(WV.tm);WV.tm=setInterval(()=>{if(WV.on&&!document.hidden&&marketOpen())wvLoad()},6e4)}
+function wvOpen(){WV.on=true;ixLists();wvDraw();wvLoad();clearInterval(WV.tm);WV.tm=setInterval(()=>{if(WV.on&&!document.hidden&&marketOpen())wvLoad()},6e4)}
 function wvStop(){WV.on=false;clearInterval(WV.tm);WV.tm=null}
 document.addEventListener("click",e=>{const el=q("#wv");if(!el||!el.contains(e.target))return;
   const t=e.target.closest(".wv-t");if(t){S.wlc=+t.dataset.i;save();stockBar();wvLoad();return}
@@ -705,7 +721,7 @@ function tickInit(){try{if(!AU.c){const C=window.AudioContext||window.webkitAudi
 function tick(){const c=AU.c;if(!c||c.state!=="running")return;try{
   if(!AU.b){const n=Math.ceil(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
     for(let i=0;i<n;i++){const x=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*x)*.7+(Math.random()*2-1)*.3)*Math.exp(-x*320)}AU.b=b}
-  const s=c.createBufferSource(),g=c.createGain();g.gain.value=.005;s.buffer=AU.b;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
+  const s=c.createBufferSource(),g=c.createGain();g.gain.value=.075;s.buffer=AU.b;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
 let OV=null;// the wheel whose big rolling list is over the chart
 // the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
@@ -764,7 +780,7 @@ function tfRow(){const el=q("#cg-tfrow");if(!el)return;const ks=allTfs().filter(
   el.innerHTML=ks.map(t=>`<button class="tfr-b${t.k===S.tf?" on":""}" data-tf="${t.k}" aria-pressed="${t.k===S.tf}">${esc(t.l)}</button>`).join("")+`<button class="tfr-b tfr-all" data-tfall aria-label="All intervals"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
   el.onclick=e=>{const b=e.target.closest("[data-tf]");if(b){setTf(b.dataset.tf);return}if(e.target.closest("[data-tfall]"))openIntervals()}}
 const swList=()=>{const L=wl().s;return L.some(x=>x.key===S.sym.key)?L:[S.sym].concat(L)};
-const SW=mkWheel("#cg-swheel",{keys:()=>swList().map(x=>x.key),lab:k=>{const x=swList().find(z=>z.key===k);return x?x.sym:""},
+const SW=mkWheel("#cg-swheel",{slow:IOS?1/0.7:1,keys:()=>swList().map(x=>x.key),lab:k=>{const x=swList().find(z=>z.key===k);return x?x.sym:""},
   cur:()=>S.sym.key,set:k=>{const x=swList().find(z=>z.key===k);if(x)setSym(x)},tap:()=>openSearch(),row:19,wide:1});
 function toolbar(){
   // bottom bar, like TradingView's phone app: one pill with the stock and timeframe wheels, one with drawing tools, indicators and more. Cubes and Reset sit in the top row; undo and redo under the drawing tools
@@ -803,8 +819,13 @@ function openMore(){
     else if(a==="reset"){resetView();toast("Chart reset")}}}
 
 /* ---------- full screen ---------- */
+// Dec 14 (same as Crypto Gann): on phones and tablets in full screen, Auto/Log/Invert/Cubes/full screen sit in their own row at the
+// very bottom and the wheels sit above it, so swiping a wheel stays clear of the phone's home swipe
+function placeSc(){const card=q("#cg-card"),sc=q("#cg-sc"),plot=card&&card.querySelector(".cg-plot");if(!sc||!plot)return;
+  const low=card.classList.contains("full")&&coarse();
+  if(low){if(sc.parentNode!==card)card.appendChild(sc)}else if(sc.parentNode!==plot)plot.insertBefore(sc,q("#cg-hint"))}
 function setFull(on,fromPop){const card=q("#cg-card");if(!card)return;const was=card.classList.contains("full");if(was===on)return;
-  card.classList.toggle("full",on);document.body.classList.toggle("chart-full",on);
+  card.classList.toggle("full",on);document.body.classList.toggle("chart-full",on);placeSc();
   q("#cg-full").innerHTML=on?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   q("#cg-full").setAttribute("aria-label",on?"Exit full screen":"Full screen");
   if(CH.chart){CH.chart.applyOptions({handleScroll:{vertTouchDrag:on}});sizePanes()}
@@ -989,8 +1010,10 @@ function snapView(){if(!CH.chart||!CH.main||!CH.bars.length)return null;const ts
   return{auto:ps.options().autoScale!==false,pr,lr:{from:lr.from,to:lr.to},gap,end:gap>=-1,rt:lToT(lr.to),mt:lToT((lr.from+lr.to)/2)}}
 function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScale("right",0);
   if(time)try{CH.chart.timeScale().setVisibleLogicalRange(v.lr)}catch(e){}
-  if(!v.auto&&S.log&&!time)ps.applyOptions({autoScale:true});
-  if(!v.auto&&v.pr&&!S.log&&isFinite(v.pr.from)&&isFinite(v.pr.to)){ps.applyOptions({autoScale:false});try{ps.setVisibleRange(v.pr)}catch(e){}
+  if(!v.auto&&S.log&&!time&&!v.lg)ps.applyOptions({autoScale:true});
+  if(!v.auto&&v.pr&&(!S.log||v.lg)&&isFinite(v.pr.from)&&isFinite(v.pr.to)){ps.applyOptions({autoScale:false});
+    // the library reads prices back on a Log scale but takes its own log units when setting them, so convert (log10(p+0.0001)+4)
+    const L=x=>Math.log10(Math.abs(x)+1e-4)+4;try{ps.setVisibleRange(S.log?{from:L(v.pr.from),to:L(v.pr.to)}:v.pr)}catch(e){}
     const h=CH.chart.paneSize(0).height;if(CH.main.coordinateToPrice(0)==null||!isFinite(CH.main.coordinateToPrice(h/2)))ps.applyOptions({autoScale:true})}
   syncAuto()}
 function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
@@ -1040,7 +1063,7 @@ function create(){
     if(k==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto();toast("Price column fitted")}
     else{setScale(k);toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
   q("#cg-undo").onclick=()=>dHist(-1);q("#cg-redo").onclick=()=>dHist(1);
-  symHead();loadSyms().catch(()=>{});
+  symHead();loadSyms().catch(()=>{});ixLists();
   toolbar();initDraw()}
 function status(t){const s=q("#cg-status");if(!s)return;s.textContent=t||"";s.style.display=t?"flex":"none"}
 /* recent charts kept in memory (the last 10 stock and timeframe pairs), so going back to one draws at once (user, Dec 14, as on Crypto Gann) */
@@ -1069,12 +1092,14 @@ async function reload(force){
     if(g!==CH.gen)return;CH.busy=false;CH.ld=false;CH.key=key;CH.bars=b;status("");CH.keep=null;drawAll();buildInds(false);
     const w=k?Math.max(10,k.lr.to-k.lr.from):0,ts=CH.chart.timeScale();
     // at the latest candle: it keeps its distance from the right edge and the zoom stays (user, Dec 14)
-    if(k&&k.end){const e=CH.bars.length-1+k.gap;ts.setVisibleLogicalRange({from:e-w,to:e})}
+    let kept=false;if(k&&k.end){const e=CH.bars.length-1+k.gap;ts.setVisibleLogicalRange({from:e-w,to:e});kept=true}
     // in history: the same date in the middle at the same zoom; out of reach, the latest candle
-    else if(k&&CH.reached){const m=tToL(k.mt);if(m!=null&&m<CH.bars.length-1)ts.setVisibleLogicalRange({from:m-w/2,to:m+w/2});else ts.scrollToRealTime()}
+    else if(k&&CH.reached){const m=tToL(k.mt);if(m!=null&&m<CH.bars.length-1){ts.setVisibleLogicalRange({from:m-w/2,to:m+w/2});kept=true}else ts.scrollToRealTime()}
     else ts.scrollToRealTime();
-    const last=CH.bars[CH.bars.length-1].close;
-    if(k&&!k.auto&&k.pr&&last>=Math.min(k.pr.from,k.pr.to)&&last<=Math.max(k.pr.from,k.pr.to)){restoreView(k,false);requestAnimationFrame(()=>restoreView(k,false))}
+    // the price column keeps the same top and bottom prices on a timeframe change, Auto or not (same as Crypto Gann, Dec 14:
+    // "I don't want it to scale vertically"); tap Auto to fit the new candles
+    const same=k&&k.pr&&isFinite(k.pr.from)&&isFinite(k.pr.to)&&kept;
+    if(same){const v={...k,auto:false,lg:true};restoreView(v,false);requestAnimationFrame(()=>{restoreView(v,false);syncAuto()})}
     else{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}header();
     // a kept chart picks up today's newer candles first (while the market is open, or when it's over half an hour old)
     const age=c?Date.now()-c.at:0;

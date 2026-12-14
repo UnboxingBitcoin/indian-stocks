@@ -599,3 +599,10 @@ html[data-theme=noir] .cg-sc button.on{color:#000}
 /* Dec 14: on touch screens in full screen the bottom pills sit 46 px above the screen edge (was 18) so the swipe-up strip at the bottom
    doesn't cover the wheels; same lift as the Crypto Gann Android app and mobile page */
 @media (pointer:coarse){.cg-card.full .cg-tvb{padding-bottom:max(46px,calc(env(safe-area-inset-bottom) + 14px))}}
+/* Dec 14 (same as Crypto Gann): phones and tablets, full screen: the wheels move up and Auto/Log/Invert/Cubes/full screen get their own
+   row at the very bottom, below the pills, so a wheel swipe is not taken as the phone's home swipe (placeSc in chart.js moves the row) */
+.cg-card.full>.cg-sc{position:static;display:flex;justify-content:flex-end;align-items:center;gap:6px;flex:none;padding:4px 12px max(20px,calc(env(safe-area-inset-bottom) + 6px))}
+.cg-card.full>.cg-sc button{height:30px;padding:0 11px;font-size:12.5px;border-radius:8px}
+.cg-card.full>.cg-sc .sc-ic{width:36px;padding:0}
+@media (max-width:370px){.cg-card.full>.cg-sc{gap:4px;padding-left:8px;padding-right:8px}.cg-card.full>.cg-sc button{padding:0 8px}.cg-card.full>.cg-sc .sc-ic{width:32px}}
+@media (pointer:coarse){.cg-card.full .cg-tvb{padding-bottom:6px}}
