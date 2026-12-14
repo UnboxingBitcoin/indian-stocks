@@ -17,6 +17,7 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 ### Chart view
 5. **The view stays put when changing timeframe or toggling Cubes** (raised Dec 13). Reset brings back the default zoom, fitted prices and the latest bar.
 5a. **A timeframe change keeps the price column's top and bottom prices**, in Normal and Log, and Auto turns off; tap Auto to fit the new candles ("I don't want it to scale vertically", Crypto PR 33, Dec 14).
+5b. **Auto fits the price column and every indicator panel** (Dec 14: "Pressing auto only resets the chart but not the indicator", both Gann sites). One tap on Auto (bottom row or ••• › Price column) refits RSI, MACD and every other panel too, and forgets a panel range that was dragged; the toast says "Price and indicator columns fitted" when panels are open. It stays fitted after a reload.
 6. **Empty space right of the latest candle is 14 bars** on every timeframe (raised twice: 4x was too much).
 7. **Log and Invert apply to the price panel only.** New indicator panels are forced to Normal and not inverted. (Log was leaking into RSI and squashing it into a thin strip.)
 8. **Range indicators like RSI fill their panel 0 to 100**, with 3% margin top and bottom and the 30 to 70 zone shaded. Panels are 180 px on phones and 200 px on bigger screens.
