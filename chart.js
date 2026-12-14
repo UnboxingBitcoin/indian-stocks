@@ -347,7 +347,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
-    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:!inst.sc,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!inst.inv,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
+    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:!inst.sc,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!S.inv,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     inst._s=ser}
   CH.indS=S.inds.flatMap(x=>x._s||[]);CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
   attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false);paneSc()}
@@ -489,7 +489,7 @@ function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
   const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instC(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
-  return`<div class="lg-r${inst.hide?" off":""}" data-u="${inst.u}"><span class="nm">${esc(instName(inst))}${inst.inv&&inst._pane?' <span class="inv">Inverted</span>':""}</span>${inst.hide?"":vs}${gear}</div>`}
+  return`<div class="lg-r${inst.hide?" off":""}" data-u="${inst.u}"><span class="nm">${esc(instName(inst))}</span>${inst.hide?"":vs}${gear}</div>`}
 function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
@@ -605,15 +605,13 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     const cs=d.multi?[]:pl.filter(x=>!seen.has(x.ci)&&seen.add(x.ci));
     if(cs.length)h+=`<div class="st-g">Colour and thickness</div>`+cs.map(x=>`<div class="st-r"><span>${esc(x.n)}</span>${cpBtn(x.ci,instC(inst,x.ci),x.n)}${wSel(x.ci,instW(inst,x.ci,x.w))}</div>`).join("");
   }
-  if(d.group==="pane")h+=`<div class="st-g">Scale</div><label class="st-r"><input type="checkbox" data-inv ${inst.inv?"checked":""}><span>Invert scale</span></label>`;
-  else if(d.id!=="gann"&&d.id!=="vol")h+=`<div class="st-g">Scale</div><div class="st-r st-note">On the price chart, this follows the chart's Invert button.</div>`;
+  if(d.id!=="gann"&&d.id!=="vol")h+=`<div class="st-g">Scale</div><div class="st-r st-note">${d.group==="pane"?"This panel":"On the price chart, this"} follows the chart's Invert button.</div>`;
   h+=`<div class="st-btns"><button class="pk-b" data-act="reset">Reset</button><button class="pk-b" data-act="hide">${inst.hide?"Show":"Hide"}</button><button class="pk-b" data-act="del">Remove</button><button class="pk-b pri" data-act="done">Done</button></div>`;
   const body=h2el(`<div class="cg-set">${h}</div>`);sheet(d.id==="gann"?"Gann Cubes & Squares":instName(inst),body);
   let t=0;const apply=()=>{clearTimeout(t);t=setTimeout(()=>{save();if(d.id==="gann")gannAttach();else buildInds();legend();toolbar();const hd=q(".cg-sh-h b");if(hd&&d.id!=="gann")hd.textContent=instName(inst)},120)};
   body.oninput=body.onchange=e=>{const el=e.target;
     if(el.dataset.k){const x=d.params.find(z=>z.k===el.dataset.k);let v=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:parseFloat(el.value);
       if(typeof v==="number"){if(isNaN(v))return;v=Math.min(x.max,Math.max(x.min,v))}inst.p[el.dataset.k]=v;apply()}
-    if(el.dataset.inv!=null){inst.inv=el.checked;delete inst.sc;apply()}
     if(el.dataset.w){inst.w=inst.w||[];inst.w[+el.dataset.w]=parseFloat(el.value);apply()}};
   body.onclick=e=>{const cb=e.target.closest("[data-cp]");
     if(cb){e.preventDefault();const ci=+cb.dataset.cp;colourPick(instC(inst,ci),cb.getAttribute("aria-label"),v=>{inst.c[ci]=v;cb.style.setProperty("--c",v);apply()});return}
@@ -778,7 +776,9 @@ function toolbar(){
   q("#cg-more").onclick=openMore;
   syncAuto()}
 // switching Log or Invert refits the price column (a stretched column can't carry over into log)
-function setScale(k){S[k]=!S[k];save();CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});syncAuto();legend()}
+// one Invert flips the price and every indicator panel (RSI, MACD…) together; Log is for the price only
+function setScale(k){S[k]=!S[k];save();CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});
+  if(k==="inv")S.inds.forEach(x=>{if(x._pane&&x._s)try{CH.chart.priceScale("right",x._pane).applyOptions({invertScale:!!S.inv})}catch(e){}});syncAuto();legend()}
 function openMore(){
   const body=h2el(`<div class="cg-more">
 <div class="mo-g">Chart type</div><div class="mo-row mo-ty">${TYPES.map(([k,n])=>`<button class="mo-c${k===S.type?" on":""}" data-ty="${k}">${n}</button>`).join("")}</div>
