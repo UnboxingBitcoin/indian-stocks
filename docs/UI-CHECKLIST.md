@@ -10,11 +10,13 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 1. **Timeframes and tools sit at the bottom of the chart**, not above it (raised Dec 13). Since the TradingView-style bar (rule 18) they are one row: the timeframe wheel steps through the starred timeframes, and the full list with stars opens from a tap on the timeframe.
    - Check: nothing wraps or spills past the card edge at 360, 390 and 430 px wide.
 2. (Replaced by rule 18: there is no separate timeframe strip any more.)
+2a. **On touch screens in full screen, Auto/Log/Invert/Cubes/full screen sit in their own row at the very bottom**, with the wheels above it, clear of the phone's home swipe (Crypto PR 31, Dec 14). Off full screen and on desktop they stay inside the chart.
 3. **The wheels loop** (smallest comes after biggest and back).
 4. **Every tap target is at least 26 px**, 36 px or more for anything used often.
 
 ### Chart view
 5. **The view stays put when changing timeframe or toggling Cubes** (raised Dec 13). Reset brings back the default zoom, fitted prices and the latest bar.
+5a. **A timeframe change keeps the price column's top and bottom prices**, in Normal and Log, and Auto turns off; tap Auto to fit the new candles ("I don't want it to scale vertically", Crypto PR 33, Dec 14).
 6. **Empty space right of the latest candle is 14 bars** on every timeframe (raised twice: 4x was too much).
 7. **Log and Invert apply to the price panel only.** New indicator panels are forced to Normal and not inverted. (Log was leaking into RSI and squashing it into a thin strip.)
 8. **Range indicators like RSI fill their panel 0 to 100**, with 3% margin top and bottom and the 30 to 70 zone shaded. Panels are 180 px on phones and 200 px on bigger screens.
@@ -33,6 +35,7 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 ### Feedback while swiping
 16. **The wheel shows a big rolling timeframe list over the chart while you swipe**, which follows your finger and fades out when you let go. Size (raised Dec 13, 20% smaller than first built): selected row 32 px, other rows 24 px, row spacing 42 px, highlight band 120x45 px.
 17a. **The timeframe wheel turns slower than the finger on phones** (raised Dec 13, too fast on iPhone): 40% slower on iPhone and iPad, 20% slower on Android, normal speed with a mouse. The stock wheel keeps its speed.
+17aa. **The stock wheel turns 30% slower on iPhone and iPad** (Crypto PR 32). Wheel tick sound at 7.5% ("make it even 70% lower" than 25%, Dec 14).
 17b. **Auto leaves space above and below the candles**: the price pane keeps 18% empty at the top and 26% at the bottom, with volume in the bottom 16%, so candles never touch the edges or the volume bars.
 17c. **Zoom and the price column are 40% faster than the chart library's own** (raised Dec 13, too slow on phone): pinch zoom, mouse-wheel zoom and dragging up or down on the price column, in every mode, by touch or mouse. Done by two small patches in the vendored library that read `self.__lwcZoom` (2.1 since Dec 13 round 3: 50% faster again) and `self.__lwcScale` (1.4), the same as on Crypto Gann. If the library is ever updated, re-apply the patches.
 17d. **A watchlist button (TradingView's list icon) is the first icon in the right pill**, before the pencil, and opens all watchlists (raised Dec 13). (Dec 14: the top ticker is gone; this button is the way in.)
@@ -69,6 +72,7 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 21. **The stock wheel steps through the selected watchlist** the same way the timeframe wheel steps through timeframes, with the same rolling list and haptic tick.
 22. **Watchlist tab in the bottom menu** (raised Dec 13): the selected list with last price and day change; tap a stock to open its chart. Indices stays the first screen.
 22a. **Built-in Indices watchlist** (raised Dec 14): the first list, with 33 indices: Nifty 50, Nifty Bank, Nifty 100, Nifty Next 50, Nifty 500, Nifty IT, Nifty Auto, Nifty Realty, BSE SENSEX, BSE BANKEX, then the other Nifty sector, midcap and smallcap indices and India VIX. It is added once for everyone (saved flag idxWl) and selected; an existing list is kept after it. If deleted it stays deleted. It works like any other list: edit, rename, wheel, tap to open the chart.
+22b. **One watchlist per index with its stocks** (raised Dec 14: "make the watch list for all the indices and their constituents separately"), right after Indices, built from members.json on the `chart` branch. Each list is added once; a deleted one stays deleted; its stocks update when the index changes. Lists with fewer than 5 known stocks are skipped.
 23. **The bottom menu is flat like TradingView's**: full width, icon over label, the open tab's icon in a filled tile, Watchlist just before Chart.
    - Check: six buttons fit at 360 px and the chart bar never runs under the menu.
 
