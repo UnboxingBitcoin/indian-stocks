@@ -118,13 +118,36 @@ function withToday(raw,today,t){// weeks and months: fold today's daily bar into
   if(base){CH.base={k,b:base};const b={...base,high:Math.max(base.high,d.high),low:Math.min(base.low,d.low),close:d.close,volume:base.volume+(base.ot===d.ot?0:d.volume)};return raw.slice(0,-1).concat([b])}
   const o=gStart(k,G);return raw.concat([{...d,ot:o,time:toT(o,t)}])}
 const built=t=>aggregate(CH.raw,t);
-async function loadBars(){
-  const t=tf();CH.raw=[];CH.base=null;CH.to=Date.now();const g=CH.gen;
+async function loadBars(k){
+  const t=tf();CH.raw=[];CH.base=null;CH.to=Date.now();const g=CH.gen;CH.reached=false;
   const [h,td]=await Promise.all([upHist(t,CH.to,CH.to-span(t)*864e5).catch(e=>{throw e}),upToday(t).catch(()=>[])]);
   if(g!==CH.gen)return[];CH.raw=withToday(h,td,t);CH.from=CH.to-span(t)*864e5;CH.src="Upstox";
   let p=0;while(built(t).length<150&&p++<6&&CH.from>FIRST(t)){if(!await older(t,g))break}
   if(!CH.raw.length)throw new Error("no candles");
+  if(k&&!k.end&&k.mt!=null)await reach(t,g,k);
   return built(t)}
+/* Keep the date (user, Dec 14): looking back in history, a new timeframe opens on the same date. Older candles load first,
+   8 Upstox windows at a time; if the date is out of reach (before Upstox's data, or over 75,000 bars) the chart opens on the latest candle. */
+const REACH_MAX=75000;
+async function reach(t,g,k){
+  const w=Math.max(10,k.lr.to-k.lr.from),tg=(k.mt-w/2*t.sec)*1000;// the left edge the view needs, in ms
+  const first=()=>{const b=built(t);return b.length?b[0].ot:Infinity};
+  if(first()<=tg){CH.reached=true;return}
+  if(tg<FIRST(t))return;
+  const days=(CH.to-tg)/864e5,per=intra(t.u)?Math.ceil(375*60/Math.min(t.sec,22500)):1/Math.max(1,t.sec/86400);
+  if(days*5/7*per>REACH_MAX)return;
+  const sp=span(t)*864e5,wins=[];let to=CH.from-864e5;
+  while(to>=FIRST(t)&&to+864e5>tg-sp){const from=Math.max(FIRST(t),to-sp);wins.push([to,from]);to=from-864e5}
+  if(!wins.length)return;
+  status(`Loading ${S.sym.sym} candles from ${new Date(tg).toLocaleDateString("en-IN",{month:"short",year:"numeric",timeZone:"Asia/Kolkata"})}…`);
+  for(let i=0;i<wins.length;i+=8){
+    const got=await Promise.all(wins.slice(i,i+8).map(([a,b])=>upHist(t,a,b).catch(()=>null)));
+    if(g!==CH.gen)return;
+    got.forEach((b,j)=>{if(b){CH.raw=merge(b,CH.raw);CH.from=Math.min(CH.from,wins[i+j][1])}});
+    if(got.some(b=>b===null))break;// a failed window leaves a hole, so stop here
+  }
+  if(CH.from<=FIRST(t))CH.done=true;
+  CH.reached=first()<=tg}
 async function older(t,g){// one more window back; false once Upstox has nothing older
   const to=CH.from-864e5,from=Math.max(FIRST(t),to-span(t)*864e5);if(to<FIRST(t)){CH.done=true;return false}
   const b=await upHist(t,to,from);if(g!==CH.gen)return false;CH.from=from;
@@ -622,7 +645,8 @@ function colourPick(cur,title,done){const r=rgbOf(cur)||[41,98,255,1];let hex="#
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const p=q(".cp-pop");if(p){e.stopImmediatePropagation();p.remove()}}},true);
 
 /* ---------- toolbar ---------- */
-function setTf(k){const t=allTfs().find(z=>z.k===k);if(S.tf===k||!t)return;CH.keep=snapView();S.tf=k;if(inHi(t))S.tfHi=k;if(inLo(t))S.tfLo=k;save();toolbar();reload()}
+// a timeframe change while candles are still loading keeps the first target (the date or the latest candle's spot)
+function setTf(k){const t=allTfs().find(z=>z.k===k);if(S.tf===k||!t)return;if(!(CH.ld&&CH.keep))CH.keep=snapView();S.tf=k;if(inHi(t))S.tfHi=k;if(inLo(t))S.tfLo=k;save();toolbar();reload()}
 const TGR=Object.entries(UNITS).map(([u,U])=>[U[0],t=>unitOf(t)===u]);
 function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Intervals",body);
   let fresh=null,un="m",nv="";
@@ -946,7 +970,9 @@ function initDraw(){
 /* ---------- keep the view steady ---------- */
 function snapView(){if(!CH.chart||!CH.main||!CH.bars.length)return null;const ts=CH.chart.timeScale(),ps=CH.chart.priceScale("right",0),lr=ts.getVisibleLogicalRange();if(!lr)return null;
   let pr=null;try{pr=ps.getVisibleRange()}catch(e){}
-  return{auto:ps.options().autoScale!==false,pr,lr:{from:lr.from,to:lr.to},end:ts.scrollPosition()>=-1,rt:lToT(lr.to)}}
+  // gap: where the latest candle sits from the right edge (kept on a timeframe change); mt: the time in the middle of the view
+  const gap=lr.to-(CH.bars.length-1);
+  return{auto:ps.options().autoScale!==false,pr,lr:{from:lr.from,to:lr.to},gap,end:gap>=-1,rt:lToT(lr.to),mt:lToT((lr.from+lr.to)/2)}}
 function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScale("right",0);
   if(time)try{CH.chart.timeScale().setVisibleLogicalRange(v.lr)}catch(e){}
   if(!v.auto&&S.log&&!time)ps.applyOptions({autoScale:true});
@@ -1006,13 +1032,18 @@ function status(t){const s=q("#cg-status");if(!s)return;s.textContent=t||"";s.st
 async function reload(){
   const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;status("Loading "+S.sym.sym+" candles…");
   CH.chart.applyOptions({timeScale:{timeVisible:tf().sec<86400}});
-  try{const b=await loadBars();if(g!==CH.gen)return;CH.bars=b;status("");const k=CH.keep;CH.keep=null;drawAll();buildInds(false);
-    const to=k&&!k.end?tToL(k.rt):null,w=k?Math.max(10,k.lr.to-k.lr.from):0;
-    if(to!=null&&to>w*.5&&to<CH.bars.length-2)CH.chart.timeScale().setVisibleLogicalRange({from:to-w,to});else CH.chart.timeScale().scrollToRealTime();
+  const k=CH.keep;CH.ld=true;
+  try{const b=await loadBars(k);if(g!==CH.gen)return;CH.ld=false;CH.bars=b;status("");CH.keep=null;drawAll();buildInds(false);
+    const w=k?Math.max(10,k.lr.to-k.lr.from):0,ts=CH.chart.timeScale();
+    // at the latest candle: it keeps its distance from the right edge and the zoom stays (user, Dec 14)
+    if(k&&k.end){const e=CH.bars.length-1+k.gap;ts.setVisibleLogicalRange({from:e-w,to:e})}
+    // in history: the same date in the middle at the same zoom; out of reach, the latest candle
+    else if(k&&CH.reached){const m=tToL(k.mt);if(m!=null&&m<CH.bars.length-1)ts.setVisibleLogicalRange({from:m-w/2,to:m+w/2});else ts.scrollToRealTime()}
+    else ts.scrollToRealTime();
     const last=CH.bars[CH.bars.length-1].close;
     if(k&&!k.auto&&k.pr&&last>=Math.min(k.pr.from,k.pr.to)&&last<=Math.max(k.pr.from,k.pr.to)){restoreView(k,false);requestAnimationFrame(()=>restoreView(k,false))}
     else{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}header();startLive();day()}
-  catch(e){if(g!==CH.gen)return;CH.bars=[];try{CH.main.setData([]);fillInds()}catch(x){}
+  catch(e){if(g!==CH.gen)return;CH.ld=false;CH.keep=null;CH.bars=[];try{CH.main.setData([]);fillInds()}catch(x){}
     status(e&&e.message==="no candles"?`No candles for ${S.sym.sym} on this timeframe.`:"Prices didn't load. Tap refresh to try again.")}}
 async function open(){
   CH.on=true;document.body.classList.add("wide");
