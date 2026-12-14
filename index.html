@@ -427,6 +427,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 Promise.all([load(),loadLive()]).then(loadNightly);setInterval(()=>{if(!document.hidden)loadLive()},3*60*1000);setInterval(()=>{if(!document.hidden)load()},5*60*1000);
 </script>
-<script src="chart.js?v=21"></script>
+<script src="chart.js?v=22"></script>
 </body>
 </html>
