@@ -23,6 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: code
+      - run: pip install websockets
       - name: Watch
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
@@ -34,9 +35,9 @@ jobs:
         if: always()
         working-directory: st
         run: |
-          [ -f state.json ] || exit 0
+          [ -f state.json ] || [ -f fired.json ] || exit 0
           git config user.name "gann-bot"; git config user.email "gann-bot@users.noreply.github.com"
-          git checkout -q --orphan tmp && git add state.json && git commit -qm "state $(date -u +%FT%TZ)"
+          git checkout -q --orphan tmp && git add $(ls state.json chart_state.json fired.json 2>/dev/null) && git commit -qm "state $(date -u +%FT%TZ)"
           git push -fq "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" tmp:india-alerts
       - name: Start the next watcher (runs around the clock; sleeps while the market is shut)
         if: always()

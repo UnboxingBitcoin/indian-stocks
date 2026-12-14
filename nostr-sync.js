@@ -8,7 +8,7 @@ const NT=window.NT,IG=window.IG;if(!NT||!IG)return;
 const KIND=30078,APP_TAG="india-gann",DPRE="ig1:",SET_D=DPRE+"set",DD=DPRE+"d:";
 const DEFAULT_RELAYS=["wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://nostr.mom"];
 // what follows you between devices (the open stock and the recent list stay on each device)
-const FIELDS=["wls","wlc","inds","gannP","fav","cust","type","tf","tfW","tfLo","tfHi","log","inv","dMag","dHide","legMin","idxWl","ixAdd"];
+const FIELDS=["wls","wlc","inds","gannP","fav","cust","type","tf","tfW","tfLo","tfHi","log","inv","dMag","dHide","legMin","idxWl","ixAdd","ntfy"];
 const ns={mode:null,pk:null,sk:null,ck:null,relays:DEFAULT_RELAYS.slice(),remember:true,lastSync:null,status:"",showKey:false,fresh:false};
 const relayState={},lastTs={},evCache={},dirty=new Set();
 let pubTimer=null,syncing=false,syncAgain=false,applying=false,box=null,lastPull=0;
@@ -37,7 +37,7 @@ function parseKey(v){v=String(v||"").trim();
   if(/^npub1/.test(v))throw new Error("That's a public key (npub). Paste the secret key that starts with nsec1.");
   const d=NT.nip19.decode(v);if(d.type!=="nsec")throw new Error("Not a secret key");return d.data}
 const journalKey=()=>{try{const o=JSON.parse(localStorage.getItem("pj-nostr")||"null");return o&&o.nsec?o.nsec:null}catch(e){return null}};
-function afterLogin(){ns.merge=true;persist();render();syncNow()}
+function afterLogin(){ns.merge=true;persist();render();syncNow();if(window.igAlerts)setTimeout(igAlerts.pull,1500)}
 function logout(){Object.values(relayState).forEach(r=>{try{r.ws&&r.ws.close()}catch(e){}});Object.keys(relayState).forEach(k=>delete relayState[k]);
   ns.mode=ns.pk=ns.sk=ns.ck=null;ns.status="";ns.showKey=false;ns.fresh=false;dirty.clear();persist();render()}
 
@@ -207,6 +207,6 @@ function init(){let o=null;try{o=JSON.parse(localStorage.getItem("ig-nostr")||"n
   if(ns.pk)syncNow()}
 window.addEventListener("online",()=>syncNow());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ns.pk&&Date.now()-lastPull>60000)syncNow()});
-window.igSync={touch,touchD,open,label,syncNow,_ns:ns};
+window.igSync={touch,touchD,open,label,syncNow,_ns:ns,_io:{relayReq,relayPub,sign}};
 init();
 })();

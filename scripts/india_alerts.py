@@ -3,8 +3,11 @@
 Every POLL_S seconds it reads Yahoo quotes (price, day high, day low) for every stock in the nightly
 meta.json (all NSE + BSE-only + indices with a Yahoo ticker) and sends an ntfy alert when the price
 range since the last poll comes within 0.2% of a primary cube line (n³; n³/10 for stocks under Rs 100).
-After alerting, a stock-line stays quiet until price moves 1% away and returns. Stocks >= Rs 2,000 cr and >= Rs 20, plus indices."""
-import datetime as dt, json, math, os, time, urllib.parse, urllib.request, http.cookiejar
+After alerting, a stock-line stays quiet until price moves 1% away and returns. Stocks >= Rs 2,000 cr and >= Rs 20, plus indices.
+It also sends the price alerts you set on the chart (scripts/chart_alerts.py)."""
+import datetime as dt, json, math, os, sys, time, urllib.parse, urllib.request, http.cookiejar
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from chart_alerts import ChartAlerts   # your own price alerts from the chart (the + and the bell)
 
 TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
 RUN_MIN = int(os.environ.get("RUN_MIN", "330"))
@@ -133,6 +136,8 @@ def main():
     tickers = sorted(u)
     print("watching", len(tickers), flush=True)
     end = time.time() + RUN_MIN * 60
+    chart = ChartAlerts(TOPIC)
+    chart_th = chart.start(end)
     closed_today = None
     last_live = 0
     while time.time() < end:
@@ -151,6 +156,10 @@ def main():
             print("no trading today (holiday?)", flush=True)
             closed_today = now.date()
             continue
+        try:
+            chart.yahoo(q, now)
+        except Exception as e:
+            print("chart alert yahoo error", e, flush=True)
         hits = []
         for tk, (p, lo, hi, mt, mc) in q.items():
             if dt.datetime.fromtimestamp(mt, IST).date() != now.date():
@@ -213,6 +222,7 @@ def main():
             last_live = time.time()
         print(now.strftime("%H:%M:%S"), "quotes", len(q), "fresh", fresh, "took", round(time.time() - t0, 1), flush=True)
         time.sleep(max(5, POLL_S - (time.time() - t0)))
+    chart_th.join(timeout=60)
 
 
 if __name__ == "__main__":

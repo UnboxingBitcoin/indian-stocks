@@ -794,7 +794,7 @@ function toolbar(){
   q("#cg-fx").onclick=openPicker;
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide);q("#cg-gann").classList.toggle("on",!!g);q("#cg-gann").setAttribute("aria-pressed",g?"true":"false");
   q("#cg-gann").onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide){removeInd(x.u);toast("Cubes off")}else{addInd("gann");toast("Cubes on")}};
-  q("#cg-more").onclick=openMore;
+  q("#cg-more").onclick=openMore;{const b=q("#cg-alerts");if(b)b.onclick=()=>{if(window.igAlerts)igAlerts.open()}}
   syncAuto()}
 // switching Log or Invert refits the price column (a stretched column can't carry over into log)
 // one Invert flips the price and every indicator panel (RSI, MACD…) together; Log is for the price only
@@ -959,7 +959,7 @@ function drawUI(){const open=q("#cg-card").classList.contains("drawing");
 function askText(cur,done){const body=h2el(`<div class="cg-set"><label class="st-r"><input class="pk-q" type="text" maxlength="80" placeholder="Your note" value="${esc(cur||"")}"></label><div class="st-btns"><button class="pk-b pri" data-ok>Add</button></div></div>`);
   sheet("Text",body);const i=body.querySelector("input");setTimeout(()=>i.focus(),50);
   const ok=()=>{const v=i.value.trim();closeSheet();done(v)};body.querySelector("[data-ok]").onclick=ok;i.onkeydown=e=>{if(e.key==="Enter")ok()}}
-function onChartClick(p){if(!p||!p.point||(p.paneIndex||0)!==0||!CH.main)return;if(D.dragged){D.dragged=false;return}
+function onChartClick(p){if(window.igAlerts&&!D.tool)igAlerts.tap(p);if(!p||!p.point||(p.paneIndex||0)!==0||!CH.main)return;if(D.dragged){D.dragged=false;return}
   const{x,y}=p.point;
   if(D.tool){const pt=ptAt(x,y,true);if(!pt)return;const def=DTOOLS.find(z=>z[0]===D.tool);
     if(def[2]===2&&!D.pend){D.pend={id:Date.now().toString(36),type:D.tool,pts:[pt],c:D.tool==="fib"?"#ff9800":DCOL[0],w:2};hint("Tap the second point");redraw();return}
@@ -1042,7 +1042,7 @@ function create(){
     handleScroll:{vertTouchDrag:q("#cg-card").classList.contains("full")},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
   mainSeries();chartTheme();
-  CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);legend(p)});
+  CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);legend(p);if(window.igAlerts)igAlerts.cross(p)});
   CH.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;
     q("#cg-latest").classList.toggle("on",r.to<CH.bars.length-3);
     if(r.from<60)loadOlder()});
@@ -1130,6 +1130,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="India Gann"}
 // for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
 window.IG={S,save,toast,sheet,closeSheet,h2el,esc,
+  ref:()=>({chart:CH.chart,main:CH.main,sym:S.sym,last:CH.bars&&CH.bars.length?CH.bars[CH.bars.length-1].close:null,drawing:!!(D.tool||D.pend)}),
   apply(w,key){if(w==="d"){if(key===S.sym.key&&CH.chart){loadDraw();drawAll()}return}
     const tf0=window.IG._tf;norm();
     if(CH.chart){if(tf0&&tf0!==S.tf){CH.keep=null;toolbar();reload()}
