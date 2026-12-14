@@ -816,7 +816,7 @@ function openMore(){
       body.querySelectorAll("[data-ty]").forEach(x=>x.classList.toggle("on",x===t));return}
     const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
     if(a==="log"||a==="inv"){setScale(a);b.classList.toggle("on",!!S[a])}
-    else if(a==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}
+    else if(a==="auto")autoAll();
     else if(a==="cubes"){const x=addInd("gann");if(x)openSettings(x.u)}
     else if(a==="find")openSearch();
     else if(a==="star"){const on=wlToggle(S.sym);toast(on?`Added ${S.sym.sym} to ${wl().n}`:`Removed ${S.sym.sym} from ${wl().n}`);star()}
@@ -1023,6 +1023,10 @@ function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScal
     const L=x=>Math.log10(Math.abs(x)+1e-4)+4;try{ps.setVisibleRange(S.log?{from:L(v.pr.from),to:L(v.pr.to)}:v.pr)}catch(e){}
     const h=CH.chart.paneSize(0).height;if(CH.main.coordinateToPrice(0)==null||!isFinite(CH.main.coordinateToPrice(h/2)))ps.applyOptions({autoScale:true})}
   syncAuto()}
+// Auto fits the price column and every indicator panel's column (a panel's dragged range is forgotten too)
+function autoAll(){if(!CH.chart)return;CH.chart.priceScale("right",0).applyOptions({autoScale:true});
+  let ch=false;S.inds.forEach(x=>{if(x.sc){delete x.sc;ch=true}});if(ch)save();
+  CH.chart.panes().forEach((p,i)=>{if(i)try{CH.chart.priceScale("right",i).applyOptions({autoScale:true})}catch(e){}});syncAuto()}
 function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
   CH.chart.priceScale("right",0).applyOptions({autoScale:true});
   S.inds.forEach(x=>delete x.sc);save();
@@ -1067,7 +1071,7 @@ function create(){
   if(q("#cg-tick"))q("#cg-tick").onclick=openWatch;q("#cg-wlb").onclick=openWatch;
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView
   q("#cg-sc").onclick=e=>{const b=e.target.closest("[data-sc]");if(!b)return;const k=b.dataset.sc;
-    if(k==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto();toast("Price column fitted")}
+    if(k==="auto"){autoAll();toast(S.inds.some(x=>x._pane)?"Price and indicator columns fitted":"Price column fitted")}
     else{setScale(k);toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
   q("#cg-undo").onclick=()=>dHist(-1);q("#cg-redo").onclick=()=>dHist(1);
   symHead();loadSyms().catch(()=>{});ixLists();
