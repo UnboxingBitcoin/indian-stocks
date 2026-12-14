@@ -30,17 +30,22 @@ const MAX_BARS=20000;
 const S={tf:"1d",type:"candles",log:false,inv:false,inds:null,gannP:null,sym:null,recent:[],wls:null,wlc:0};
 let saved={};try{saved=JSON.parse(localStorage.getItem("ig-chart")||"{}")}catch(e){}
 Object.assign(S,saved);
-if(!S.sym||!S.sym.key)S.sym={...DEF_SYM};
-if(!Array.isArray(S.recent))S.recent=[];
 // watchlists: [{n:name,s:[{sym,name,key,ex}]}], wlc = the selected one
 // the built-in Indices list (main NSE and BSE indices), added once; if it is deleted it stays deleted
 const IDX_WL=[{"sym":"NIFTY 50","name":"Nifty 50","key":"NSE_INDEX|Nifty 50","ex":"I"},{"sym":"NIFTY BANK","name":"Nifty Bank","key":"NSE_INDEX|Nifty Bank","ex":"I"},{"sym":"NIFTY 100","name":"Nifty 100","key":"NSE_INDEX|Nifty 100","ex":"I"},{"sym":"NIFTY NEXT 50","name":"Nifty Next 50","key":"NSE_INDEX|Nifty Next 50","ex":"I"},{"sym":"NIFTY 500","name":"Nifty 500","key":"NSE_INDEX|Nifty 500","ex":"I"},{"sym":"NIFTY IT","name":"Nifty IT","key":"NSE_INDEX|Nifty IT","ex":"I"},{"sym":"NIFTY AUTO","name":"Nifty Auto","key":"NSE_INDEX|Nifty Auto","ex":"I"},{"sym":"NIFTY REALTY","name":"Nifty Realty","key":"NSE_INDEX|Nifty Realty","ex":"I"},{"sym":"BSE SENSEX","name":"BSE SENSEX","key":"BSE_INDEX|SENSEX","ex":"I"},{"sym":"BSE BANKEX","name":"BSE BANKEX","key":"BSE_INDEX|BANKEX","ex":"I"},{"sym":"NIFTY 200","name":"Nifty 200","key":"NSE_INDEX|Nifty 200","ex":"I"},{"sym":"NIFTY FIN SERVICE","name":"Nifty Fin Service","key":"NSE_INDEX|Nifty Fin Service","ex":"I"},{"sym":"NIFTY FMCG","name":"Nifty FMCG","key":"NSE_INDEX|Nifty FMCG","ex":"I"},{"sym":"NIFTY PHARMA","name":"Nifty Pharma","key":"NSE_INDEX|Nifty Pharma","ex":"I"},{"sym":"NIFTY METAL","name":"Nifty Metal","key":"NSE_INDEX|Nifty Metal","ex":"I"},{"sym":"NIFTY ENERGY","name":"Nifty Energy","key":"NSE_INDEX|Nifty Energy","ex":"I"},{"sym":"NIFTY MEDIA","name":"Nifty Media","key":"NSE_INDEX|Nifty Media","ex":"I"},{"sym":"NIFTY PSU BANK","name":"Nifty PSU Bank","key":"NSE_INDEX|Nifty PSU Bank","ex":"I"},{"sym":"NIFTY PVT BANK","name":"Nifty Pvt Bank","key":"NSE_INDEX|Nifty Pvt Bank","ex":"I"},{"sym":"NIFTY HEALTHCARE","name":"NIFTY HEALTHCARE","key":"NSE_INDEX|NIFTY HEALTHCARE","ex":"I"},{"sym":"NIFTY OIL AND GAS","name":"NIFTY OIL AND GAS","key":"NSE_INDEX|NIFTY OIL AND GAS","ex":"I"},{"sym":"NIFTY CONSR DURBL","name":"NIFTY CONSR DURBL","key":"NSE_INDEX|NIFTY CONSR DURBL","ex":"I"},{"sym":"NIFTY INFRA","name":"Nifty Infra","key":"NSE_INDEX|Nifty Infra","ex":"I"},{"sym":"NIFTY COMMODITIES","name":"Nifty Commodities","key":"NSE_INDEX|Nifty Commodities","ex":"I"},{"sym":"NIFTY CPSE","name":"Nifty CPSE","key":"NSE_INDEX|Nifty CPSE","ex":"I"},{"sym":"NIFTY PSE","name":"Nifty PSE","key":"NSE_INDEX|Nifty PSE","ex":"I"},{"sym":"NIFTY MIDCAP 50","name":"Nifty Midcap 50","key":"NSE_INDEX|Nifty Midcap 50","ex":"I"},{"sym":"NIFTY MIDCAP 100","name":"NIFTY MIDCAP 100","key":"NSE_INDEX|NIFTY MIDCAP 100","ex":"I"},{"sym":"NIFTY MIDCAP 150","name":"NIFTY MIDCAP 150","key":"NSE_INDEX|NIFTY MIDCAP 150","ex":"I"},{"sym":"NIFTY SMLCAP 100","name":"NIFTY SMLCAP 100","key":"NSE_INDEX|NIFTY SMLCAP 100","ex":"I"},{"sym":"NIFTY SMLCAP 250","name":"NIFTY SMLCAP 250","key":"NSE_INDEX|NIFTY SMLCAP 250","ex":"I"},{"sym":"NIFTY MIDSML 400","name":"NIFTY MIDSML 400","key":"NSE_INDEX|NIFTY MIDSML 400","ex":"I"},{"sym":"INDIA VIX","name":"India VIX","key":"NSE_INDEX|India VIX","ex":"I"}];
+// norm(): fill in anything missing; runs at start and again when settings arrive from Nostr
+function norm(){
+if(!S.sym||!S.sym.key)S.sym={...DEF_SYM};
+if(!Array.isArray(S.recent))S.recent=[];
 if(!Array.isArray(S.wls)||!S.wls.length)S.wls=[{n:"Watchlist 1",s:[]}];
 if(!S.idxWl){S.idxWl=1;S.wls.unshift({n:"Indices",s:IDX_WL.map(x=>({...x}))});S.wlc=0;setTimeout(()=>save(),0)}
 S.wls.forEach(w=>{if(!Array.isArray(w.s))w.s=[];w.n=String(w.n||"Watchlist")});
 if(!(S.wlc>=0&&S.wlc<S.wls.length))S.wlc=0;
 if(!Array.isArray(S.inds))S.inds=[{u:1,id:"vol"},{u:2,id:"gann"}];
-const save=()=>{try{localStorage.setItem("ig-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}mirror()};
+if(!Array.isArray(S.fav)||!S.fav.length)S.fav=FAV0.slice();
+if(!Array.isArray(S.cust))S.cust=[]}
+norm();
+const save=()=>{try{localStorage.setItem("ig-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}mirror();if(window.igSync)igSync.touch()};
 /* Keep what's saved on this phone (settings, indicators, drawings, watchlists) through site updates:
    ask the browser to keep this site's storage, and keep a second copy in IndexedDB.
    If the main copy ever comes back empty, the second copy is put back and the page reloads once. */
@@ -802,6 +807,7 @@ function openMore(){
 <div class="mo-g">Gann</div><div class="mo-list"><button data-a="cubes">Cubes and Squares settings</button></div>
 <div class="mo-g">Stocks</div><div class="mo-list"><button data-a="find">Search stocks</button><button data-a="star"></button><button data-a="wl">Watchlists</button></div>
 <div class="mo-g">Timeframe</div><div class="mo-list"><button data-a="iv">All intervals and favourites</button></div>
+<div class="mo-g">Account</div><div class="mo-list"><button data-a="nostr">${window.igSync?esc(igSync.label()):"Nostr sign-in"}</button></div>
 <div class="mo-g">View</div><div class="mo-list"><button data-a="reset">Reset chart</button></div></div>`);
   sheet("Chart",body);syncAuto();
   const star=()=>{const b=body.querySelector('[data-a="star"]'),on=inWl(S.sym.key);b.textContent=on?`★ Remove ${S.sym.sym} from ${wl().n}`:`☆ Add ${S.sym.sym} to ${wl().n}`};star();
@@ -816,6 +822,7 @@ function openMore(){
     else if(a==="star"){const on=wlToggle(S.sym);toast(on?`Added ${S.sym.sym} to ${wl().n}`:`Removed ${S.sym.sym} from ${wl().n}`);star()}
     else if(a==="wl")openWatch();
     else if(a==="iv")openIntervals();
+    else if(a==="nostr"&&window.igSync)igSync.open();
     else if(a==="reset"){resetView();toast("Chart reset")}}}
 
 /* ---------- full screen ---------- */
@@ -852,7 +859,7 @@ function loadDraw(){D.list=[];D.sel=null;D.pend=null;try{D.list=JSON.parse(local
 loadDraw();
 try{Object.assign(D,{hide:!!S.dHide,magnet:!!S.dMag})}catch(e){}
 // every saved change goes on the undo list (for this stock, until the page is reloaded)
-const dstore=()=>{try{const k="ig-draw:"+S.sym.key;if(D.list.length)localStorage.setItem(k,JSON.stringify(D.list));else localStorage.removeItem(k)}catch(e){}mirror()};
+const dstore=()=>{try{const k="ig-draw:"+S.sym.key;if(D.list.length)localStorage.setItem(k,JSON.stringify(D.list));else localStorage.removeItem(k)}catch(e){}mirror();if(window.igSync)igSync.touchD(S.sym.key)};
 const dsave=()=>{const cur=JSON.stringify(D.list);if(cur!==D.last){D.past.push(D.last);if(D.past.length>100)D.past.shift();D.fut=[];D.last=cur}dstore();histUI()};
 function histUI(){const u=q("#cg-undo"),r=q("#cg-redo");if(u)u.disabled=!(D.past&&D.past.length);if(r)r.disabled=!(D.fut&&D.fut.length)}
 function dHist(d){const from=d<0?D.past:D.fut,to=d<0?D.fut:D.past;if(!from||!from.length)return;to.push(D.last);D.last=from.pop();
@@ -1121,6 +1128,13 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   const g=CH.gen;try{const b=await upToday(t);if(g!==CH.gen)return;CH.raw=merge(CH.raw,b);CH.bars=built(t);drawAll();header()}catch(e){}
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="India Gann"}
+// for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
+window.IG={S,save,toast,sheet,closeSheet,h2el,esc,
+  apply(w,key){if(w==="d"){if(key===S.sym.key&&CH.chart){loadDraw();drawAll()}return}
+    const tf0=window.IG._tf;norm();
+    if(CH.chart){if(tf0&&tf0!==S.tf){CH.keep=null;toolbar();reload()}
+      else{mainSeries();drawAll();buildInds(false);gannAttach();CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});syncAuto();legend();toolbar()}}
+    stockBar();if(WV.on){wvDraw();wvLoad()}}};
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
 // the site opens straight on the chart, in full screen
 (function(){const b=document.querySelector('nav button[data-v="chart"]');if(!b)return;b.click();setFull(true)})();
