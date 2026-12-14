@@ -606,3 +606,24 @@ html[data-theme=noir] .cg-sc button.on{color:#000}
 .cg-card.full>.cg-sc .sc-ic{width:36px;padding:0}
 @media (max-width:370px){.cg-card.full>.cg-sc{gap:4px;padding-left:8px;padding-right:8px}.cg-card.full>.cg-sc button{padding:0 8px}.cg-card.full>.cg-sc .sc-ic{width:32px}}
 @media (pointer:coarse){.cg-card.full .cg-tvb{padding-bottom:6px}}
+
+/* Nostr sign-in sheet (••• › Account) */
+.ns-box{font-size:14px;color:var(--ink)}
+.ns-tip{color:var(--muted);font-size:13px;line-height:1.45;margin:10px 0}
+.ns-btn{display:block;width:100%;padding:12px;border-radius:10px;background:var(--tv);color:#fff;font-weight:700;font-size:15px;margin:8px 0}
+.ns-btn.ns-alt{background:transparent;color:var(--ink);border:1px solid var(--tv-line)}
+.ns-l{display:block;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 4px}
+.ns-row{display:flex;align-items:center;gap:8px}.ns-row .pk-q{flex:1;margin:0}
+.ns-between{justify-content:space-between}
+.ns-link{padding:8px 12px;border-radius:8px;border:1px solid var(--tv-line);font-weight:600;font-size:13px;white-space:nowrap;color:var(--ink);background:transparent}
+.ns-link.ns-dark{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.ns-check{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px}
+.ns-sub{font-size:12px;color:var(--muted)}
+.ns-mono{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.ns-wrap{word-break:break-all;margin-top:8px;user-select:all;-webkit-user-select:all}
+.ns-key{margin-top:12px;padding:12px;border-radius:10px;border:1px solid var(--tv-line);font-size:13px;line-height:1.45}
+.ns-key.warn{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.ns-relay{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--tv-line)}
+.ns-dot{width:8px;height:8px;border-radius:50%;flex:none}.ns-grow{flex:1;min-width:0}
+html[data-theme=noir] .ns-btn{color:#000}
+.ns-check input{width:18px;height:18px;flex:none;margin:0}
