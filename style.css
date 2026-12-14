@@ -312,12 +312,13 @@ button.cg-sym:hover{background:var(--tv-hov)}
 .sy-x{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--muted);border:1px solid var(--tv-line);border-radius:5px;padding:2px 5px;white-space:nowrap}
 
 /* big rolling timeframe list over the chart while the wheel moves */
-.cg-whov{position:absolute;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .25s ease;background:color-mix(in srgb,var(--card) 55%,transparent);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
-.cg-whov.on{opacity:1;transition:opacity .12s ease}
-.cg-whov .whov-band{position:absolute;left:50%;top:50%;width:120px;height:45px;margin:-22.5px 0 0 -60px;border-radius:14px;background:var(--tv-bg);box-shadow:0 2px 12px rgba(0,0,0,.08)}
+/* Dec 14 (as on Crypto Gann): the list sits in a strip over the lowest panel (RSI) and the dates, with half the blur and tint, and goes 0.12 s after release */
+.cg-whov{position:absolute;left:0;right:0;bottom:0;top:auto;height:var(--whh,210px);overflow:hidden;z-index:30;pointer-events:none;opacity:0;transition:opacity .15s ease;background:color-mix(in srgb,var(--card) 28%,transparent);-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 22px);mask-image:linear-gradient(to bottom,transparent,#000 22px)}
+.cg-whov.on{opacity:1;transition:opacity .08s ease}
+.cg-whov .whov-band{position:absolute;left:50%;top:50%;width:112px;height:40px;margin:-20px 0 0 -56px;border-radius:14px;background:var(--tv-bg);box-shadow:0 2px 12px rgba(0,0,0,.08)}
 .cg-whov .whov-in{position:absolute;left:0;right:0;top:50%;height:0}
-.cg-whov .whov-r{position:absolute;left:0;right:0;top:-21px;height:42px;line-height:42px;text-align:center;font-size:24px;font-weight:700;color:var(--muted);letter-spacing:.5px}
-.cg-whov .whov-r.on{color:var(--tv);font-size:32px}
+.cg-whov .whov-r{position:absolute;left:0;right:0;top:-18px;height:36px;line-height:36px;text-align:center;font-size:21px;font-weight:700;color:var(--muted);letter-spacing:.5px}
+.cg-whov .whov-r.on{color:var(--tv);font-size:28px}
 /* a toast must not cover a sheet's rows: while a sheet is open it shows at the top */
 body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))}
 /* the timeframe strip scrolls sideways: fade its edges so a cut-off item reads as "more this way" */
@@ -352,7 +353,8 @@ body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))
 @media (min-width:900px){.cg-tools{flex-wrap:wrap}.cg-tools .cg-bar0{display:flex;order:-1;width:100%;flex:0 0 100%;border-top:0;padding:0 0 5px;margin-bottom:0;border-bottom:1px solid var(--tv-line)}
   .cg-bar0 .cg-right{display:flex;flex:none}.cg-bar0 .cg-wheel{height:34px}}
 /* the big rolling list for stock names */
-.cg-whov.wide .whov-band{width:min(260px,80%);margin-left:max(-130px,-40%)}
+.cg-whov.wide .whov-band{width:min(210px,80%);margin-left:max(-105px,-40%)}
+.cg-whov.wide .whov-r{font-size:18px}.cg-whov.wide .whov-r.on{font-size:24px}
 /* search sheet: the search box at the bottom, a star on every row */
 .cg-pick.sy .sy-f{position:sticky;top:-8px;z-index:2;background:var(--card);padding:6px 0 6px;margin-top:-6px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--tv-line)}
 .cg-pick.sy .sy-f svg{width:18px;height:18px;color:var(--muted);flex:none;margin-left:4px}
