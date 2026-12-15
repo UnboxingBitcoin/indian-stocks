@@ -92,3 +92,8 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 - [ ] Watchlists: add, remove, rename, delete, switch; wheel steps through the list; Watchlist tab shows prices and opens the chart.
 - [ ] No errors in the browser console.
 - [ ] chart.js?v and style.css?v bumped in index.html, so phones load the new files (the site can be cached for up to 10 minutes after publishing).
+
+## Dec 15
+   - **Nostr sync stays under relay limits** (Dec 15): changes are saved 20 s after the last one, at most once a minute; a Sync button (orange dot) shows at the chart top right while changes wait, tap to save now; each relay gets at most one message every 1.5 s and 12 a minute; a relay that says "rate limited" is left alone 2 min, then 4, 8… up to 30; other devices' changes are checked on opening and then at most every 10 min, newer events only.
+   - **EMA and SMA lines default to 1 px at 50% opacity** (Dec 15); legend numbers stay solid.
+   - **India: Auto, Log, Invert sit at the bottom right** before Cubes and Full screen, same as Crypto Gann.
