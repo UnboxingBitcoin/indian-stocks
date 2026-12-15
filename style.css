@@ -654,3 +654,8 @@ html[data-theme=noir] .cg-al-n{color:#000}
 .ns-chip.dirty::before{content:"";width:7px;height:7px;border-radius:50%;background:#f7a600}
 .ns-chip.busy{color:var(--muted)}
 .ns-chip.ok{color:#089981}
+
+/* Dec 15: phones 401-440 px wide (many Androids are 411) got the desktop-size buttons, so the second timeframe wheel was cut off.
+   The compact sizes now apply up to 440 px. */
+@media (max-width:440px){.cg-tvb{padding:6px 6px 8px;gap:6px}.cg-tvb .tvb-b{width:36px}.cg-tvb .tvb-ic{padding:0 3px}.tvb-pick{padding:0 4px 0 5px}
+  .cg-tvb .cg-twheel{flex-basis:56px;width:56px}.cg-tvb .cg-twheel .wh-r.on{font-size:18px}.cg-tvb .cg-swheel{min-width:58px}}
