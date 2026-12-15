@@ -97,3 +97,4 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
    - **Nostr sync stays under relay limits** (Dec 15): changes are saved 20 s after the last one, at most once a minute; a Sync button (orange dot) shows at the chart top right while changes wait, tap to save now; each relay gets at most one message every 1.5 s and 12 a minute; a relay that says "rate limited" is left alone 2 min, then 4, 8… up to 30; other devices' changes are checked on opening and then at most every 10 min, newer events only.
    - **EMA and SMA lines default to 1 px at 50% opacity** (Dec 15); legend numbers stay solid.
    - **India: Auto, Log, Invert sit at the bottom right** before Cubes and Full screen, same as Crypto Gann.
+   - **Bottom bar fits 401-440 px phones** (Dec 15): compact button and wheel sizes apply up to 440 px, so the second timeframe wheel is never cut off (was clipped at 411 px).
