@@ -822,9 +822,10 @@ function toolbar(){
   q("#cg-fx").onclick=openPicker;
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide);q("#cg-gann").classList.toggle("on",!!g);q("#cg-gann").setAttribute("aria-pressed",g?"true":"false");
   q("#cg-gann").onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide){removeInd(x.u);toast("Cubes off")}else{addInd("gann");toast("Cubes on")}};
-  // EMA quick button beside Invert (Dec 15): hides or shows every EMA on the chart, keeping its settings; adds one if there is none
-  const eb=q("#cg-ema");if(eb){const E=()=>S.inds.filter(z=>z.id==="ema"),on=E().some(z=>!z.hide);eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);
-    eb.onclick=()=>{const es=E();if(!es.length){addInd("ema");toast("EMA on");return}const v=!es.some(z=>!z.hide);es.forEach(z=>{z.hide=!v});changed("ema");toast(`EMA ${v?"on":"off"}`)}}
+  // EMA and MACD quick buttons beside Invert (Dec 15): each hides or shows every instance of its indicator, keeping its settings; adds one if there is none
+  [["cg-ema","ema","EMA"],["cg-macd","macd","MACD"]].forEach(([bid,id,nm])=>{const eb=q("#"+bid);if(!eb)return;
+    const E=()=>S.inds.filter(z=>z.id===id),on=E().some(z=>!z.hide);eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);
+    eb.onclick=()=>{const es=E();if(!es.length){addInd(id);toast(nm+" on");return}const v=!es.some(z=>!z.hide);es.forEach(z=>{z.hide=!v});changed(id);toast(`${nm} ${v?"on":"off"}`)}});
   q("#cg-more").onclick=openMore;{const b=q("#cg-alerts");if(b)b.onclick=()=>{if(window.igAlerts)igAlerts.open()}}
   syncAuto()}
 // switching Log or Invert refits the price column (a stretched column can't carry over into log)
