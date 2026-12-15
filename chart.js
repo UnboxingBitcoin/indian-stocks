@@ -485,9 +485,17 @@ class GannPrim{
 }
 
 function drawAll(){if(!CH.chart)return;
+  // Keep the space right of the latest candle when newer candles arrive (live refresh, coming back to the app, a remembered chart
+  // catching up). The empty future bars stop the chart library from moving the view along by itself, so it is done here: if the
+  // latest candle was in sight, it stays the same number of bars from the right edge. (Bug Dec 15: the 18-bar space shrank by one
+  // bar with every new candle after the future dates went in.)
+  const kk=String((S.sym&&S.sym.key)||S.sym)+"|"+S.tf,pv=CH.drawn,ts=CH.chart.timeScale();let lr=null;try{lr=ts.getVisibleLogicalRange()}catch(e){}
   CH.byTime=new Map(CH.bars.map((b,i)=>[b.time,i]));
-  CH.main.setData(mainData());setFut();fillInds();legend();redraw()}
-window.__igSetTf=k=>setTf(k);window.__igPush=b=>pushLive(b);window.__igFut=()=>(CH.ft||[]).slice(0,12);// for tests
+  CH.main.setData(mainData());setFut();
+  if(pv&&pv.k===kk&&lr&&CH.bars.length&&CH.bars.length!==pv.n){const g=lr.to-(pv.n-1),n=CH.bars.length-1;
+    if(g>=-1&&g<FUT)try{ts.setVisibleLogicalRange({from:n+g-(lr.to-lr.from),to:n+g})}catch(e){}}
+  CH.drawn={k:kk,n:CH.bars.length};fillInds();legend();redraw()}
+window.__igSetTf=k=>setTf(k);window.__igRedraw=()=>drawAll();window.__igPush=b=>pushLive(b);window.__igFut=()=>(CH.ft||[]).slice(0,12);// for tests
 /* ---------- future dates on the time axis: empty bars after the latest candle ---------- */
 // trading sessions only: 9:15 to 15:30 IST, Monday to Friday (exchange holidays are not known ahead, so they still show)
 const FUT=500,FUT_END=Date.UTC(2100,0,1),DAY=864e5,wkday=d=>(d+4)%7;// d: days since 1970 (IST); 0 Sunday, 6 Saturday
@@ -514,7 +522,7 @@ function pushLive(b){// b: one bar from the live feed
   else if(S.type==="ha"){const p=a.length>1?heikin(a.slice(-60)):[];CH.main.update(p[p.length-1])}
   else CH.main.update({time:b.time,open:b.open,high:b.high,low:b.low,close:b.close});
   const v=S.inds.find(x=>x.id==="vol"&&x._s);if(v)v._s[0].update(volData([b])[0]);
-  if(isNew){setFut();// the view moves on with a new candle when the latest candle was in sight
+  if(isNew){if(CH.drawn)CH.drawn.n=a.length;setFut();// the view moves on with a new candle when the latest candle was in sight
     const g=lr?lr.to-(a.length-2):null;if(g!=null&&g>=-1&&g<FUT)try{CH.chart.timeScale().setVisibleLogicalRange({from:lr.from+1,to:lr.to+1})}catch(e){}}
   if(S.inds.some(x=>x._s&&x.id!=="vol"))tickInds(isNew);
   if(!CH.lf)CH.lf=requestAnimationFrame(()=>{CH.lf=0;if(!CH.hover)legend();header()})}// once per frame, however many bars arrive
