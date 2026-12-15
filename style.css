@@ -675,3 +675,7 @@ html[data-theme=noir] .cg-al-n{color:#000}
 /* the narrowest phones keep their smaller sizes after the 440 px block above */
 @media (max-width:370px){.cg-tvb .tvb-b{width:31px}.cg-tvb .tvb-ic{padding:0 2px}.cg-tvb .cg-twheel{flex-basis:52px;width:52px}.cg-tvb .cg-swheel{min-width:54px}.cg-tvb .tvb-sep{margin:0 1px}}
 @media (max-width:340px){.cg-tvb .tvb-b{width:29px}.cg-tvb .cg-twheel{flex-basis:46px;width:46px}.cg-tvb .cg-twheel .wh-r.on{font-size:16px}.cg-tvb .cg-swheel{min-width:44px}.cg-tvb{gap:4px;padding:6px 4px 8px}}
+
+/* Dec 15: seven buttons in the bottom-right row (Auto Log Invert EMA MACD ◆ ⤢): a little tighter on small phones */
+@media (max-width:400px){.cg-sc{gap:3px}.cg-sc button[data-sc],#cg-ema,#cg-macd{padding-left:8px;padding-right:8px}}
+@media (max-width:340px){.cg-sc{gap:2px}.cg-sc button[data-sc],#cg-ema,#cg-macd{padding-left:5px;padding-right:5px;font-size:12px}.cg-sc #cg-gann,.cg-sc #cg-full{flex:none;width:28px}}
