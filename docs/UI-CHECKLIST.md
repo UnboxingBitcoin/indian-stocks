@@ -102,3 +102,4 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
    - **EMA quick button** (Dec 15) after Invert, before Cubes: lit when any EMA shows; tap hides or shows every EMA (settings kept), or adds EMA if there is none.
    - Bottom bar at 320-370 px keeps its smaller sizes after the 440 px block (second wheel fits at 320 and 360).
    - **MACD quick button** (Dec 15) after EMA: same behaviour as EMA. Row: Auto Log Invert EMA MACD ◆ ⤢, fits at 320 px.
+   - **Lower panels 40% shorter by default** (Dec 15): 108 px on phones, 120 px on bigger screens (was 180/200). Drag the line between panels to resize; the height is kept per indicator (inst.ph). Reset in ••• brings back the default.
