@@ -659,3 +659,16 @@ html[data-theme=noir] .cg-al-n{color:#000}
    The compact sizes now apply up to 440 px. */
 @media (max-width:440px){.cg-tvb{padding:6px 6px 8px;gap:6px}.cg-tvb .tvb-b{width:36px}.cg-tvb .tvb-ic{padding:0 3px}.tvb-pick{padding:0 4px 0 5px}
   .cg-tvb .cg-twheel{flex-basis:56px;width:56px}.cg-tvb .cg-twheel .wh-r.on{font-size:18px}.cg-tvb .cg-swheel{min-width:58px}}
+
+/* Dec 15: the rolling list is a small card like TradingView's phone app (as on Crypto Gann, replaces the strip over the RSI area):
+   about 164 x 176 px in the middle of the chart, full names left aligned, the one in use bold and dark,
+   the others smaller and fading out with distance, no highlight band, no blur */
+.cg-whov{left:50%;right:auto;top:auto;bottom:var(--whb,40px);width:164px;height:176px;margin-left:-82px;border-radius:14px;
+  background:color-mix(in srgb,var(--card) 94%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none;
+  box-shadow:0 4px 20px rgba(0,0,0,.13),0 0 0 1px color-mix(in srgb,var(--ink) 6%,transparent);
+  -webkit-mask-image:none;mask-image:none}
+.cg-whov.wide{width:200px;margin-left:-100px}
+.cg-whov .whov-band,.cg-whov.wide .whov-band{display:none}
+.cg-whov .whov-in{left:30px;right:10px}
+.cg-whov .whov-r,.cg-whov.wide .whov-r{left:0;right:0;top:-11px;height:22px;line-height:22px;text-align:left;transform-origin:0 50%;font-size:14px;font-weight:400;letter-spacing:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-whov .whov-r.on,.cg-whov.wide .whov-r.on{font-size:16px;font-weight:700;color:var(--ink)}

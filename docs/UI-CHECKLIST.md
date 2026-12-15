@@ -98,3 +98,4 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
    - **EMA and SMA lines default to 1 px at 50% opacity** (Dec 15); legend numbers stay solid.
    - **India: Auto, Log, Invert sit at the bottom right** before Cubes and Full screen, same as Crypto Gann.
    - **Bottom bar fits 401-440 px phones** (Dec 15): compact button and wheel sizes apply up to 440 px, so the second timeframe wheel is never cut off (was clipped at 411 px).
+   - **Wheel card like TradingView** (Dec 15, as on Crypto Gann PR 42): small card (164 x 176 px, stocks 200 px) in the middle of the chart, full names, left aligned, the one in use 16 px bold, others 14 px fading; replaces the strip over the RSI area.

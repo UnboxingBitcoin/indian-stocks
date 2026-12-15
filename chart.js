@@ -762,15 +762,16 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
   W.draw=()=>{const w=q(sel);if(!w)return;const L=W.list,has=L.includes(o.cur());w.classList.toggle("away",(!has||!!(o.idle&&o.idle()))&&L.length>0);w.classList.toggle("none",!L.length);
     w.querySelector(".wh-in").innerHTML=!L.length?`<div class="wh-r on">${esc(o.blank||"")}</div>`:[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[mod(W.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*W.row+W.off}px)">${k?esc(o.lab(k)):""}</div>`}).join("");
     // the same list, large, over the middle of the chart while you swipe
-    const v=q("#cg-whov");if(OV===W&&v&&v.classList.contains("on")){const R=36,f=R/W.row;
-      v.querySelector(".whov-in").innerHTML=[-3,-2,-1,0,1,2,3].map(d=>{const k=L.length<2&&d?null:L[mod(W.i+d)];const y=d*R+W.off*f,a=Math.max(0,1-Math.abs(y)/(R*2.8)),sc=1-Math.min(1,Math.abs(y)/R)*.38;
-        return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(o.lab(k)):""}</div>`}).join("")}};
+    // TradingView-style card (Dec 15, as on Crypto Gann): full names, left aligned, the one in use bold, the others fading with distance
+    const v=q("#cg-whov");if(OV===W&&v&&v.classList.contains("on")){const R=22,f=R/W.row,lab=o.big||o.lab;
+      v.querySelector(".whov-in").innerHTML=[-4,-3,-2,-1,0,1,2,3,4].map(d=>{const k=L.length<2&&d?null:L[mod(W.i+d)];const y=d*R+W.off*f,x=Math.abs(y)/R,a=Math.max(0,1-.27*x),sc=1-Math.min(1,x)*.12;
+        return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y.toFixed(1)}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(lab(k)):""}</div>`}).join("")}};
   W.show=on=>{if(!W.list.length)return;let v=q("#cg-whov");const plot=q(".cg-plot");if(!plot)return;
     if(!v){v=document.createElement("div");v.id="cg-whov";v.className="cg-whov";v.setAttribute("aria-hidden","true");v.innerHTML='<div class="whov-band"></div><div class="whov-in"></div>';plot.appendChild(v)}
     v.classList.toggle("wide",!!o.wide);clearTimeout(v._t);
-    if(on){// the list sits in a strip over the lowest panel (RSI) and the dates, at least 200 px (user, Dec 14, as on Crypto Gann)
-      if(!v.classList.contains("on")){let h=0;try{const ps=CH.chart.panes();if(ps.length>1)h=ps[ps.length-1].getHeight()+CH.chart.timeScale().height()+8}catch(e){}
-        v.style.setProperty("--whh",Math.round(Math.min(plot.clientHeight*.55,Math.max(200,h)))+"px")}
+    if(on){// a small card in the middle, its foot just inside the top of the lowest panel (RSI), like TradingView
+      if(!v.classList.contains("on")){let h=28;try{const ps=CH.chart.panes();h=CH.chart.timeScale().height()+(ps.length>1?ps[ps.length-1].getHeight()-40:12)}catch(e){}
+        v.style.setProperty("--whb",Math.round(Math.max(36,Math.min(plot.clientHeight-200,h)))+"px")}
       OV=W;v.classList.add("on");W.draw()}else v._t=setTimeout(()=>v.classList.remove("on"),120)};
   W.sync=()=>{const w=q(sel);if(!w)return;W.list=o.keys();let k0=W.list.indexOf(o.cur());if(k0<0&&o.home)k0=W.list.indexOf(o.home());W.i=Math.max(0,k0);W.off=0;W.draw();
     if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
@@ -803,8 +804,10 @@ const tfKeys=hi=>{const A=allTfs(),inR=t=>hi?inHi(t):inLo(t);let L=A.filter(t=>i
 const tfOn=w=>{const t=allTfs().find(z=>z.k===S.tf);if(!t)return w===1;const lo=inLo(t),hi=inHi(t);return lo&&hi?(S.tfW||1)===w:w===(hi?2:1)};
 const tfPick=w=>k=>{S.tfW=w;if(k===S.tf){save();TW.draw();TW2.draw()}else setTf(k)};
 const tfLab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
-const TW=mkWheel("#cg-wheel",{slow:TF_SLOW,keys:()=>tfKeys(false),lab:tfLab,cur:()=>S.tf,home:()=>S.tfLo||"1d",set:tfPick(1),pre:k=>bcPre(k),idle:()=>!tfOn(1),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"D",row:19});
-const TW2=mkWheel("#cg-wheel2",{slow:TF_SLOW,keys:()=>tfKeys(true),lab:tfLab,cur:()=>S.tf,home:()=>S.tfHi||"1w",set:tfPick(2),pre:k=>bcPre(k),idle:()=>!tfOn(2),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"3D+",row:19});
+// "15 minutes", "1 hour", "3 months": the words TradingView's wheel card uses
+const tfLong=k=>{const m=/^(\d+)([smhdwM])$/.exec(k);if(!m)return tfLab(k);const n=+m[1],u={s:"second",m:"minute",h:"hour",d:"day",w:"week",M:"month"}[m[2]];return n+" "+u+(n===1?"":"s")};
+const TW=mkWheel("#cg-wheel",{slow:TF_SLOW,keys:()=>tfKeys(false),lab:tfLab,big:k=>tfLong(k),cur:()=>S.tf,home:()=>S.tfLo||"1d",set:tfPick(1),pre:k=>bcPre(k),idle:()=>!tfOn(1),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"D",row:19});
+const TW2=mkWheel("#cg-wheel2",{slow:TF_SLOW,keys:()=>tfKeys(true),lab:tfLab,big:k=>tfLong(k),cur:()=>S.tf,home:()=>S.tfHi||"1w",set:tfPick(2),pre:k=>bcPre(k),idle:()=>!tfOn(2),tap:()=>openIntervals(),empty:()=>openIntervals(),blank:"3D+",row:19});
 // desktop: the starred timeframes as a row at the top left, like TradingView (no wheels)
 function tfRow(){const el=q("#cg-tfrow");if(!el)return;const ks=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);
   el.innerHTML=ks.map(t=>`<button class="tfr-b${t.k===S.tf?" on":""}" data-tf="${t.k}" aria-pressed="${t.k===S.tf}">${esc(t.l)}</button>`).join("")+`<button class="tfr-b tfr-all" data-tfall aria-label="All intervals"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
