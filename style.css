@@ -672,3 +672,6 @@ html[data-theme=noir] .cg-al-n{color:#000}
 .cg-whov .whov-in{left:30px;right:10px}
 .cg-whov .whov-r,.cg-whov.wide .whov-r{left:0;right:0;top:-11px;height:22px;line-height:22px;text-align:left;transform-origin:0 50%;font-size:14px;font-weight:400;letter-spacing:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cg-whov .whov-r.on,.cg-whov.wide .whov-r.on{font-size:16px;font-weight:700;color:var(--ink)}
+/* the narrowest phones keep their smaller sizes after the 440 px block above */
+@media (max-width:370px){.cg-tvb .tvb-b{width:31px}.cg-tvb .tvb-ic{padding:0 2px}.cg-tvb .cg-twheel{flex-basis:52px;width:52px}.cg-tvb .cg-swheel{min-width:54px}.cg-tvb .tvb-sep{margin:0 1px}}
+@media (max-width:340px){.cg-tvb .tvb-b{width:29px}.cg-tvb .cg-twheel{flex-basis:46px;width:46px}.cg-tvb .cg-twheel .wh-r.on{font-size:16px}.cg-tvb .cg-swheel{min-width:44px}.cg-tvb{gap:4px;padding:6px 4px 8px}}

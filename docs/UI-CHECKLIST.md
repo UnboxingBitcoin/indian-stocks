@@ -99,3 +99,5 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
    - **India: Auto, Log, Invert sit at the bottom right** before Cubes and Full screen, same as Crypto Gann.
    - **Bottom bar fits 401-440 px phones** (Dec 15): compact button and wheel sizes apply up to 440 px, so the second timeframe wheel is never cut off (was clipped at 411 px).
    - **Wheel card like TradingView** (Dec 15, as on Crypto Gann PR 42): small card (164 x 176 px, stocks 200 px) in the middle of the chart, full names, left aligned, the one in use 16 px bold, others 14 px fading; replaces the strip over the RSI area.
+   - **EMA quick button** (Dec 15) after Invert, before Cubes: lit when any EMA shows; tap hides or shows every EMA (settings kept), or adds EMA if there is none.
+   - Bottom bar at 320-370 px keeps its smaller sizes after the 440 px block (second wheel fits at 320 and 360).
