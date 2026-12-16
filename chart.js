@@ -310,7 +310,7 @@ window.chartTheme=chartTheme;
 const PX={type:"custom",minMove:.01,formatter:v=>fp(v)};
 function mainSeries(){
   const L=LightweightCharts,pf=PX;
-  if(CH.main){if(CH.gp){try{CH.main.detachPrimitive(CH.gp)}catch(e){}}if(CH.dp){try{CH.main.detachPrimitive(CH.dp)}catch(e){}}CH.chart.removeSeries(CH.main);CH.main=null}
+  if(CH.main){if(CH.gp){try{CH.main.detachPrimitive(CH.gp)}catch(e){}}if(CH.kp&&CH.kpOn){try{CH.kpOn.detachPrimitive(CH.kp)}catch(e){}CH.kpOn=null}if(CH.dp){try{CH.main.detachPrimitive(CH.dp)}catch(e){}}CH.chart.removeSeries(CH.main);CH.main=null}
   const t=S.type;let s;
   if(t==="line")s=CH.chart.addSeries(L.LineSeries,{color:BLUE,lineWidth:2,priceFormat:pf});
   else if(t==="area")s=CH.chart.addSeries(L.AreaSeries,{lineColor:BLUE,topColor:"rgba(41,98,255,.28)",bottomColor:"rgba(41,98,255,.02)",lineWidth:2,priceFormat:pf});
@@ -351,6 +351,7 @@ function clearInds(){
   new Set([...(CH.indS||[]),...S.inds.flatMap(x=>x._s||[])]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});CH.indS=[];
   for(const inst of S.inds){inst._s=null;inst._pane=null}
   if(CH.gp&&CH.gpOn){try{CH.gpOn.detachPrimitive(CH.gp)}catch(e){}CH.gpOn=null}
+  if(CH.kp&&CH.kpOn){try{CH.kpOn.detachPrimitive(CH.kp)}catch(e){}CH.kpOn=null}
   try{while(CH.chart.panes().length>1)CH.chart.removePane(CH.chart.panes().length-1)}catch(e){}}
 function buildInds(keep=true){// (re)create every indicator's series and panels, keeping the view where it was
   if(!CH.chart||!CH.main||!window.IND)return;const v=keep?snapView():null;const L=LightweightCharts,c=colors();
@@ -358,6 +359,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
   for(const inst of S.inds){const d=DEF(inst.id);if(!d||inst.hide)continue;
     if(d.id==="vol"){const s=CH.chart.addSeries(L.HistogramSeries,{priceScaleId:"vol",priceFormat:{type:"custom",minMove:.01,formatter:fv},lastValueVisible:false,priceLineVisible:false},0);
       CH.chart.priceScale("vol",0).applyOptions({scaleMargins:{top:.84,bottom:0}});inst._s=[s];inst._pane=0;continue}
+    if(d.id==="lvl"){if(!CH.kp)CH.kp=new KeyPrim();CH.kp.inst=inst;CH.main.attachPrimitive(CH.kp);CH.kpOn=CH.main;inst._pane=0;lvlLoad();continue}
     if(d.id==="gann"){if(!CH.gp)CH.gp=new GannPrim();CH.gp.inst=inst;CH.main.attachPrimitive(CH.gp);CH.gpOn=CH.main;inst._pane=0;continue}
     if(B)compute(inst,B);const r=inst._r,pi=d.group==="pane"?++pane:0;inst._pane=pi;
     let m=0;if(pi&&r)for(const pl of r.plots)for(const v of pl.d)if(v!=null&&isFinite(v)&&Math.abs(v)>m)m=Math.abs(v);
@@ -462,6 +464,44 @@ class BandPrim{// shaded zone between two levels of an oscillator (RSI 30 to 70 
   draw(t){const s=this.series;if(!s)return;const a=s.priceToCoordinate(this.b[0]),b=s.priceToCoordinate(this.b[1]);if(a==null||b==null)return;
     t.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr})=>{const y0=Math.round(Math.min(a,b)*vr),y1=Math.round(Math.max(a,b)*vr);
       x.fillStyle=hexA(this.col,colors().dark?.13:.09);x.fillRect(0,y0,m.width,y1-y0)})}}
+
+/* ---------- Key levels (Dec 16): today, yesterday, this and last week, this and last month ----------
+   One button beside Cubes. Lines across the chart with a short label on the left: D O/H/L (today), PD O/H/L/C (yesterday),
+   W and PW (week, starting Monday), M and PM (month). Current periods solid, previous ones dashed. Today's, this week's and this
+   month's high and low follow the live price. Daily candles come from the exchange once a minute while it is on. */
+async function lvlDaily(){const t=allTfs().find(z=>z.k==="1d")||{k:"1d",u:"days",n:1,sec:86400};const k=S.sym.key;
+  const[h,td]=await Promise.all([upHist(t,Date.now(),Date.now()-80*864e5,k),upToday(t,k).catch(()=>[])]);return merge(h,td)}
+const lvlKey=()=>S.sym.key;
+async function lvlLoad(force){const k=lvlKey();if(!force&&CH.lvl&&CH.lvl.k===k&&Date.now()-CH.lvl.at<6e4)return;if(CH.lvlBusy===k)return;CH.lvlBusy=k;
+  try{const rows=await lvlDaily();if(k!==lvlKey())return;CH.lvl={k,at:Date.now(),rows:rows.filter(r=>r&&r.high>0).sort((a,b)=>a.ot-b.ot)};if(CH.kp&&CH.kp.req)CH.kp.req()}catch(e){}finally{CH.lvlBusy=null}}
+setInterval(()=>{if(S.inds.some(x=>x.id==="lvl"&&!x.hide)&&!document.hidden)lvlLoad(true)},6e4);
+function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)return[];const p=instP(inst),r=L.rows,last=CH.bars[CH.bars.length-1],lp=last?last.close:null;
+  const wk=ot=>Math.floor((ot/864e5+3)/7),mo=ot=>{const d=new Date(ot);return d.getUTCFullYear()*12+d.getUTCMonth()};
+  const grp=f=>{const out=[];for(const b of r){const k=f(b.ot),l=out[out.length-1];if(l&&l.k===k){l.h=Math.max(l.h,b.high);l.l=Math.min(l.l,b.low);l.c=b.close}else out.push({k,o:b.open,h:b.high,l:b.low,c:b.close})}return out};
+  const D=r.map(b=>({o:b.open,h:b.high,l:b.low,c:b.close})),W=grp(wk),M=grp(mo),out=[];
+  const put=(arr,cur,pre,ci,tag)=>{const a=arr[arr.length-1],b=arr[arr.length-2];
+    if(cur&&a){let h=a.h,l=a.l;if(lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}out.push({p:a.o,lab:tag+"O",ci},{p:h,lab:tag+"H",ci},{p:l,lab:tag+"L",ci})}
+    if(pre&&b)out.push({p:b.o,lab:"P"+tag+"O",ci,dash:1},{p:b.h,lab:"P"+tag+"H",ci,dash:1},{p:b.l,lab:"P"+tag+"L",ci,dash:1},{p:b.c,lab:"P"+tag+"C",ci,dash:1})};
+  put(D,p.D,p.PD,0,"D");put(W,p.W,p.PW,1,"W");put(M,p.M,p.PM,2,"M");return out}
+function lvlCol(c){c=String(c||"");let m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c);if(m)return{h:"#"+m[1],a:m[2]?parseInt(m[2],16)/255:1};
+  m=/rgba?\(([^)]+)\)/.exec(c);if(m){const v=m[1].split(",").map(Number);return{h:`rgb(${v[0]},${v[1]},${v[2]})`,a:v[3]??1}}return{h:c,a:1}}
+class KeyPrim{
+  constructor(){const self=this;this.lv=[];this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
+  attached(x){this.series=x.series;this.req=x.requestUpdate}detached(){this.series=null;this.req=null}
+  updateAllViews(){this.lv=this.inst?lvlLevels(this.inst):[]}
+  paneViews(){return[this.pv]}
+  draw(target){const s=this.series,inst=this.inst;if(!s||!inst||!this.lv.length)return;const p=instP(inst);
+    target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
+      x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";
+      const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y);let lastY=-1e9;
+      for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
+        x.globalAlpha=Math.max(.15,c.a)*.85;x.strokeStyle=c.h;x.lineWidth=w;x.setLineDash(l.dash?[Math.round(5*hr),Math.round(4*hr)]:[]);
+        x.beginPath();x.moveTo(0,Y+.5);x.lineTo(m.width,Y+.5);x.stroke();
+        // label at the right end of the line, in the empty space after the latest candle; close labels step down so none covers another
+        if(p.lab){let ty=Math.max(Y-Math.round(2*vr),lastY+Math.round(11*vr));lastY=ty;x.setLineDash([]);x.globalAlpha=Math.min(1,Math.max(.55,c.a));x.fillStyle=c.h;
+          x.textAlign="right";x.fillText(l.lab+" "+fp(l.p),m.width-Math.round(6*hr),ty);x.textAlign="left"}}
+      x.setLineDash([]);x.globalAlpha=1})}
+}
 class GannPrim{
   constructor(){this.lv=[];const self=this;
     this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})};}
@@ -556,6 +596,8 @@ function valAt(inst,k,i){const r=inst._r;if(!r||!r.plots[k])return null;const v=
 function fmtV(inst,v){if(v==null)return"–";if(inst._pane===0)return fp(v);const a=Math.abs(v);return a>=1e5?fv(v):v.toFixed(a>=1?2:a>=.01?4:6)}
 function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
   const gear=`<button class="lg-b" data-set="${inst.u}" aria-label="Settings">⚙</button><button class="lg-b" data-del="${inst.u}" aria-label="Remove">✕</button>`;
+  if(inst.id==="lvl"){const p=instP(inst);const dots=[["D","PD"],["W","PW"],["M","PM"]].map((g,ci)=>p[g[0]]||p[g[1]]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
+    return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Key levels</span>${dots}${gear}</div>`}
   if(inst.id==="gann"){const p=instP(inst);const dots=GT.map(([k,n],ci)=>p[k]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
@@ -609,7 +651,7 @@ function gannAttach(){// Cubes & Squares only draws on top of the candles, so tu
   const inst=S.inds.find(x=>x.id==="gann"&&!x.hide);
   if(inst){if(!CH.gp)CH.gp=new GannPrim();CH.gp.inst=inst;inst._pane=0;CH.main.attachPrimitive(CH.gp);CH.gpOn=CH.main;CH.gp.req&&CH.gp.req()}}
 function addInd(id){const d=DEF(id);if(!d)return;
-  if(id==="gann"||id==="vol"){const ex=S.inds.find(x=>x.id===id);if(ex){ex.hide=false;changed(id);return ex}}
+  if(id==="gann"||id==="vol"||id==="lvl"){const ex=S.inds.find(x=>x.id===id);if(ex){ex.hide=false;changed(id);return ex}}
   const inst={u:uid++,id};if(id==="gann"&&S.gannP){inst.p={...S.gannP.p};inst.c=S.gannP.c&&[...S.gannP.c]}
   S.inds.push(inst);changed(id);return inst}
 function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x=S.inds[i];
@@ -663,7 +705,11 @@ function toast(t){let el=q(".cg-toast");if(!el){el=document.createElement("div")
 const wSel=(ci,cur)=>`<select class="st-w" data-w="${ci}" aria-label="Line thickness">${[1,1.5,2,3,4].map(v=>`<option value="${v}" ${v==cur?"selected":""}>${v} px</option>`).join("")}</select>`;
 function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id);if(!d)return;
   inst.p=inst.p||{};inst.c=inst.c||[];const p=instP(inst);let h="";
-  if(d.id==="gann"){
+  if(d.id==="lvl"){
+    h+=`<div class="st-g">Levels</div>`+d.params.filter(x=>x.b&&x.k!=="lab").map(x=>`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`).join("");
+    h+=`<div class="st-g">Colour and thickness</div>`+d.cnames.map((n,ci)=>`<div class="st-r"><span>${esc(n)}</span>${cpBtn(ci,instC(inst,ci),n)}${wSel(ci,instW(inst,ci,1))}</div>`).join("");
+    h+=`<div class="st-g">Display</div><label class="st-r"><input type="checkbox" data-k="lab" ${p.lab?"checked":""}><span>Show labels</span></label>`;
+  }else if(d.id==="gann"){
     h+=`<div class="st-g">Levels</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span>${cpBtn(ci,instC(inst,ci),d.cnames[ci])}</label>`).join("");
     h+=`<div class="st-g">Display</div>`+d.params.filter(x=>!GT.some(g=>g[0]===x.k)).map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`:`<label class="st-r"><span>${esc(x.l)}</span><input type="number" inputmode="decimal" data-k="${x.k}" value="${p[x.k]}" min="${x.min}" max="${x.max}" step="${x.step}"></label>`).join("");
   }else{
@@ -676,7 +722,7 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     const cs=d.multi?[]:pl.filter(x=>!seen.has(x.ci)&&seen.add(x.ci));
     if(cs.length)h+=`<div class="st-g">Colour and thickness</div>`+cs.map(x=>`<div class="st-r"><span>${esc(x.n)}</span>${cpBtn(x.ci,instC(inst,x.ci),x.n)}${wSel(x.ci,instW(inst,x.ci,x.w))}</div>`).join("");
   }
-  if(d.id!=="gann"&&d.id!=="vol")h+=`<div class="st-g">Scale</div><div class="st-r st-note">${d.group==="pane"?"This panel":"On the price chart, this"} follows the chart's Invert button.</div>`;
+  if(d.id!=="gann"&&d.id!=="vol"&&d.id!=="lvl")h+=`<div class="st-g">Scale</div><div class="st-r st-note">${d.group==="pane"?"This panel":"On the price chart, this"} follows the chart's Invert button.</div>`;
   h+=`<div class="st-btns"><button class="pk-b" data-act="reset">Reset</button><button class="pk-b" data-act="hide">${inst.hide?"Show":"Hide"}</button><button class="pk-b" data-act="del">Remove</button><button class="pk-b pri" data-act="done">Done</button></div>`;
   const body=h2el(`<div class="cg-set">${h}</div>`);sheet(d.id==="gann"?"Gann Cubes & Squares":instName(inst),body);
   let t=0;const apply=()=>{clearTimeout(t);t=setTimeout(()=>{save();if(d.id==="gann")gannAttach();else buildInds();legend();toolbar();const hd=q(".cg-sh-h b");if(hd&&d.id!=="gann")hd.textContent=instName(inst)},120)};
@@ -848,7 +894,7 @@ function toolbar(){
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide);q("#cg-gann").classList.toggle("on",!!g);q("#cg-gann").setAttribute("aria-pressed",g?"true":"false");
   q("#cg-gann").onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide){removeInd(x.u);toast("Cubes off")}else{addInd("gann");toast("Cubes on")}};
   // EMA and MACD quick buttons beside Invert (Dec 15): each hides or shows every instance of its indicator, keeping its settings; adds one if there is none
-  [["cg-ema","ema","EMA"],["cg-macd","macd","MACD"]].forEach(([bid,id,nm])=>{const eb=q("#"+bid);if(!eb)return;
+  [["cg-ema","ema","EMA"],["cg-macd","macd","MACD"],["cg-lvl","lvl","Key levels"]].forEach(([bid,id,nm])=>{const eb=q("#"+bid);if(!eb)return;
     const E=()=>S.inds.filter(z=>z.id===id),on=E().some(z=>!z.hide);eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);
     eb.onclick=()=>{const es=E();if(!es.length){addInd(id);toast(nm+" on");return}const v=!es.some(z=>!z.hide);es.forEach(z=>{z.hide=!v});changed(id);toast(`${nm} ${v?"on":"off"}`)}});
   q("#cg-more").onclick=openMore;{const b=q("#cg-alerts");if(b)b.onclick=()=>{if(window.igAlerts)igAlerts.open()}}
