@@ -1158,7 +1158,7 @@ function create(){
   if(q("#cg-tick"))q("#cg-tick").onclick=openWatch;q("#cg-wlb").onclick=openWatch;
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView
   q("#cg-sc").onclick=e=>{const b=e.target.closest("[data-sc]");if(!b)return;const k=b.dataset.sc;
-    if(k==="auto"){autoAll();toast(S.inds.some(x=>x._pane)?"Price and indicator columns fitted":"Price column fitted")}
+    if(k==="auto"){autoAll()}// no message (user, Dec 16)
     else{setScale(k);toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
   q("#cg-undo").onclick=()=>dHist(-1);q("#cg-redo").onclick=()=>dHist(1);
   symHead();loadSyms().catch(()=>{});ixLists();
