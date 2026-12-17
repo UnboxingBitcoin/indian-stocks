@@ -860,7 +860,7 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
     w.addEventListener("pointerdown",e=>{y0=e.clientY;x0=e.clientX;mode=0;w._hd=0;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag");W.show(1)});
     w.addEventListener("pointermove",e=>{if(y0==null)return;const dy=e.clientY-y0,dx=e.clientX-x0;
       if(o.side&&!mode&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.3&&o.side.keys().length>1){mode="h";moved=1;WLC.list=o.side.keys();WLC.i0=WLC.i=Math.min(o.side.cur(),WLC.list.length-1);cardShow(WLC,1)}
-      if(mode==="h"){const S1=56,d=-Math.round(dx/S1);if(d!==w._hd){w._hd=d;buzz();tick()}WLC.i=((WLC.i0+d)%WLC.list.length+WLC.list.length)%WLC.list.length;WLC.off=Math.max(-WLC.row,Math.min(WLC.row,(dx+d*S1)*WLC.row/S1));cardDraw(WLC);return}
+      if(mode==="h"){const S1=28,d=-Math.round(dx/S1);if(d!==w._hd){w._hd=d;buzz();tick()}WLC.i=((WLC.i0+d)%WLC.list.length+WLC.list.length)%WLC.list.length;WLC.off=Math.max(-WLC.row,Math.min(WLC.row,(dx+d*S1)*WLC.row/S1));cardDraw(WLC);return}
       if(W.list.length<2)return;if(o.side&&Math.abs(dx)>Math.abs(dy)*1.3&&Math.abs(dy)<12)return;if(Math.abs(dy)>3)moved=1;
       // finger up = the next item slides into the middle
       // o.slow: more finger travel per step, so the list turns slower; o.pre: a timeframe the finger rests on starts loading
