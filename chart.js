@@ -607,7 +607,8 @@ function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
 function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
-  const b=CH.bars[i],pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
+  const b=CH.bars[i];if(!b)return;// a stale index while another symbol loads
+  const pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
   const px=pxNow();let h=`<div class="lg1"><i class="cg-live${CH.live?" on":""}" id="cg-live" title="${CH.live?"Live (updates every 10 seconds)":"Market closed"}"></i><b>${esc(S.sym.sym)}</b>${px?` <span class="${px.cls}">${px.html}</span>`:""} · ${tf().l}<span class="lg-ex"> · ${exLab(S.sym)}</span>${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
   // indicator rows, with a small arrow under them that folds them up into one "⌄ 3" button, like TradingView
   const nI=S.inds.filter(x=>DEF(x.id)).length;
@@ -829,6 +830,19 @@ function tick(){const c=AU.c;if(!c||c.state!=="running")return;try{
     for(let i=0;i<n;i++){const x=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*x)*.7+(Math.random()*2-1)*.3)*Math.exp(-x*320)}AU.b=b}
   const s=c.createBufferSource(),g=c.createGain();g.gain.value=.075;s.buffer=AU.b;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
 let OV=null;// the wheel whose big rolling list is over the chart
+// TradingView-style card (Dec 15, as on Crypto Gann): full names, left aligned, the one in use bold, the others fading with distance. Used by every wheel and by the watchlist swipe.
+function cardDraw(W){const v=q("#cg-whov");if(!(OV===W&&v&&v.classList.contains("on")))return;const L=W.list,mod=n=>L.length?((n%L.length)+L.length)%L.length:0,R=22,f=R/W.row,lab=W.o.big||W.o.lab;
+  v.querySelector(".whov-in").innerHTML=[-4,-3,-2,-1,0,1,2,3,4].map(d=>{const k=L.length<2&&d?null:L[mod(W.i+d)];const y=d*R+W.off*f,x=Math.abs(y)/R,a=Math.max(0,1-.27*x),sc=1-Math.min(1,x)*.12;
+    return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y.toFixed(1)}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(lab(k)):""}</div>`}).join("")}
+function cardShow(W,on){if(!W.list.length)return;let v=q("#cg-whov");const plot=q(".cg-plot");if(!plot)return;
+  if(!v){v=document.createElement("div");v.id="cg-whov";v.className="cg-whov";v.setAttribute("aria-hidden","true");v.innerHTML='<div class="whov-band"></div><div class="whov-in"></div>';plot.appendChild(v)}
+  v.classList.toggle("wide",!!W.o.wide);clearTimeout(v._t);
+  if(on){// a small card in the middle, its foot just inside the top of the lowest panel (RSI), like TradingView
+    if(!v.classList.contains("on")){let h=28;try{const ps=CH.chart.panes();h=CH.chart.timeScale().height()+(ps.length>1?ps[ps.length-1].getHeight()-40:12)}catch(e){}
+      v.style.setProperty("--whb",Math.round(Math.max(36,Math.min(plot.clientHeight-200,h)))+"px")}
+    OV=W;v.classList.add("on");cardDraw(W)}else v._t=setTimeout(()=>v.classList.remove("on"),120)}
+// swipe the stock wheel left or right to change the watchlist (Dec 17): the same card lists the watchlists, and the first stock of the new list opens
+const WLC={list:[],i:0,i0:0,off:0,row:19,o:{lab:x=>x,big:x=>x,wide:1}};
 // the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
 const TF_SLOW=IOS?1/0.6:ANDR?1/0.8:1;
@@ -837,28 +851,22 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
   const mod=n=>{const L=W.list.length;return L?((n%L)+L)%L:0};
   W.draw=()=>{const w=q(sel);if(!w)return;const L=W.list,has=L.includes(o.cur());w.classList.toggle("away",(!has||!!(o.idle&&o.idle()))&&L.length>0);w.classList.toggle("none",!L.length);
     w.querySelector(".wh-in").innerHTML=!L.length?`<div class="wh-r on">${esc(o.blank||"")}</div>`:[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[mod(W.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*W.row+W.off}px)">${k?esc(o.lab(k)):""}</div>`}).join("");
-    // the same list, large, over the middle of the chart while you swipe
-    // TradingView-style card (Dec 15, as on Crypto Gann): full names, left aligned, the one in use bold, the others fading with distance
-    const v=q("#cg-whov");if(OV===W&&v&&v.classList.contains("on")){const R=22,f=R/W.row,lab=o.big||o.lab;
-      v.querySelector(".whov-in").innerHTML=[-4,-3,-2,-1,0,1,2,3,4].map(d=>{const k=L.length<2&&d?null:L[mod(W.i+d)];const y=d*R+W.off*f,x=Math.abs(y)/R,a=Math.max(0,1-.27*x),sc=1-Math.min(1,x)*.12;
-        return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y.toFixed(1)}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(lab(k)):""}</div>`}).join("")}};
-  W.show=on=>{if(!W.list.length)return;let v=q("#cg-whov");const plot=q(".cg-plot");if(!plot)return;
-    if(!v){v=document.createElement("div");v.id="cg-whov";v.className="cg-whov";v.setAttribute("aria-hidden","true");v.innerHTML='<div class="whov-band"></div><div class="whov-in"></div>';plot.appendChild(v)}
-    v.classList.toggle("wide",!!o.wide);clearTimeout(v._t);
-    if(on){// a small card in the middle, its foot just inside the top of the lowest panel (RSI), like TradingView
-      if(!v.classList.contains("on")){let h=28;try{const ps=CH.chart.panes();h=CH.chart.timeScale().height()+(ps.length>1?ps[ps.length-1].getHeight()-40:12)}catch(e){}
-        v.style.setProperty("--whb",Math.round(Math.max(36,Math.min(plot.clientHeight-200,h)))+"px")}
-      OV=W;v.classList.add("on");W.draw()}else v._t=setTimeout(()=>v.classList.remove("on"),120)};
+    cardDraw(W)};
+  W.show=on=>cardShow(W,on);
   W.sync=()=>{const w=q(sel);if(!w)return;W.list=o.keys();let k0=W.list.indexOf(o.cur());if(k0<0&&o.home)k0=W.list.indexOf(o.home());W.i=Math.max(0,k0);W.off=0;W.draw();
-    if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
+    if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0,x0=0,mode=0;
     const step=(d,pop)=>{if(W.list.length<2)return false;if(pop)W.show(1);W.i=mod(W.i+d);W.off=0;W.draw();buzz();tick();if(pop)W.show(0);return true};
     const commit=()=>{const k=W.list[W.i];if(k&&(k!==o.cur()||o.idle&&o.idle()))o.set(k)};
-    w.addEventListener("pointerdown",e=>{y0=e.clientY;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag");W.show(1)});
-    w.addEventListener("pointermove",e=>{if(y0==null||W.list.length<2)return;const dy=e.clientY-y0;if(Math.abs(dy)>3)moved=1;
+    w.addEventListener("pointerdown",e=>{y0=e.clientY;x0=e.clientX;mode=0;w._hd=0;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag");W.show(1)});
+    w.addEventListener("pointermove",e=>{if(y0==null)return;const dy=e.clientY-y0,dx=e.clientX-x0;
+      if(o.side&&!mode&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.3&&o.side.keys().length>1){mode="h";moved=1;WLC.list=o.side.keys();WLC.i0=WLC.i=Math.min(o.side.cur(),WLC.list.length-1);cardShow(WLC,1)}
+      if(mode==="h"){const S1=56,d=-Math.round(dx/S1);if(d!==w._hd){w._hd=d;buzz();tick()}WLC.i=((WLC.i0+d)%WLC.list.length+WLC.list.length)%WLC.list.length;WLC.off=Math.max(-WLC.row,Math.min(WLC.row,(dx+d*S1)*WLC.row/S1));cardDraw(WLC);return}
+      if(W.list.length<2)return;if(o.side&&Math.abs(dx)>Math.abs(dy)*1.3&&Math.abs(dy)<12)return;if(Math.abs(dy)>3)moved=1;
       // finger up = the next item slides into the middle
       // o.slow: more finger travel per step, so the list turns slower; o.pre: a timeframe the finger rests on starts loading
       const P=W.row*(o.slow||1),d=-Math.round(dy/P),n=mod(i0+d);if(d!==w._d){w._d=d;buzz();tick();clearTimeout(w._pf);if(o.pre)w._pf=setTimeout(()=>o.pre(W.list[n]),120)}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(o.slow||1)));W.draw()});
     const end=e=>{if(y0==null)return;w.classList.remove("drag");clearTimeout(w._pf);
+      if(mode==="h"){mode=0;y0=null;W.off=0;W.draw();WLC.off=0;cardShow(WLC,0);if(WLC.i!==WLC.i0)o.side.set(WLC.i);return}
       if(!moved){if(!W.list.length){y0=null;if(o.empty)o.empty();return}
         const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1);else if(o.tap)setTimeout(o.tap,0)}
       y0=null;W.off=0;W.draw();W.show(0);if(moved&&W.list[W.i]!==o.cur())buzz(1);commit()};
@@ -890,7 +898,8 @@ function tfRow(){const el=q("#cg-tfrow");if(!el)return;const ks=allTfs().filter(
   el.onclick=e=>{const b=e.target.closest("[data-tf]");if(b){setTf(b.dataset.tf);return}if(e.target.closest("[data-tfall]"))openIntervals()}}
 const swList=()=>{const L=wl().s;return L.some(x=>x.key===S.sym.key)?L:[S.sym].concat(L)};
 const SW=mkWheel("#cg-swheel",{slow:IOS?1/0.7:1,keys:()=>swList().map(x=>x.key),lab:k=>{const x=swList().find(z=>z.key===k);return x?x.sym:""},
-  cur:()=>S.sym.key,set:k=>{const x=swList().find(z=>z.key===k);if(x)setSym(x)},tap:()=>openSearch(),row:19,wide:1});
+  cur:()=>S.sym.key,set:k=>{const x=swList().find(z=>z.key===k);if(x)setSym(x)},tap:()=>openSearch(),row:19,wide:1,
+  side:{keys:()=>S.wls.map(w=>w.n),cur:()=>S.wlc,set:i=>{S.wlc=i;save();const l=wl().s;if(l.length)setSym(l[0]);stockBar();if(!l.length)toast(wl().n+" is empty")}}});
 function toolbar(){
   // bottom bar, like TradingView's phone app: one pill with the stock and timeframe wheels, one with drawing tools, indicators and more. Cubes and Reset sit in the top row; undo and redo under the drawing tools
   TW.sync();TW2.sync();tfRow();
