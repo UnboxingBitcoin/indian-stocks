@@ -123,3 +123,4 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 - Swipe the coin/stock wheel left or right to change the watchlist: the TradingView-style card lists the watchlists, the first symbol of the new list opens (Dec 17). Legend no longer errors on a stale candle while a symbol loads.
 - Watchlist swipe step 28 px of finger travel (was 56), 2x faster (Dec 17).
 - Watchlist swipe step 19 px (was 28; 50% faster, Dec 17).
+- [ ] **Tiny crosshair dots** (Dec 19: "i need that dot extremely small but existing", same as Crypto Gann). Where the crosshair meets a line (moving averages, RSI and every other indicator line, and the Line and Area chart types) the dot is 3 px with no white ring, in the line's colour, instead of the big ringed dot.
