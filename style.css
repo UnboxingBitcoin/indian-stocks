@@ -760,3 +760,13 @@ nav .in.gl>button svg{transition:color .22s .06s}
 @media (prefers-reduced-motion:reduce){
   :is(.cg-sheet,.cg-sgh),:is(.cg-sheet,.cg-sgh)>.cg-sh,.sheet-bg.on,.sheet-bg.on .sheet,#cg-alerts.ring svg,.cg-al-n.bump,.rl-u,.rl-d{animation:none}
   .cg-toast,.cg-toast.on,.gl>.glide,nav .in.gl>button svg{transition:none}}
+
+/* Dec 19: Log moves to the far bottom left, away from Auto, Invert and the rest ("I don't use it much"); MACD half as wide;
+   Key levels a little wider */
+#cg-sc{left:4px;justify-content:flex-end;pointer-events:none}
+#cg-sc>*{pointer-events:auto}
+#cg-sc button[data-sc=log]{order:-1;margin-right:auto}
+#cg-sc #cg-macd{width:30px;min-width:0;padding:0;font-size:8.5px;letter-spacing:-.03em;flex:none;overflow:hidden}
+#cg-sc #cg-lvl{width:42px;min-width:42px;flex:none}
+.cg-card.full>#cg-sc #cg-lvl{width:46px;min-width:46px}
+@media (max-width:370px){#cg-sc #cg-macd{width:26px;font-size:7.5px}#cg-sc #cg-lvl,.cg-card.full>#cg-sc #cg-lvl{width:36px;min-width:36px}}
