@@ -604,12 +604,18 @@ function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
   const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instC(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;if(/^#[0-9a-f]{8}$/i.test(col))col=col.slice(0,7);return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
   return`<div class="lg-r${inst.hide?" off":""}" data-u="${inst.u}"><span class="nm">${esc(instName(inst))}</span>${inst.hide?"":vs}${gear}</div>`}
+// the live close rolls its changed digits (Animate UI's sliding number); hovering an older candle shows it plain
+function cRoll(el,b,i,p){const t=fp(b.close),live=i===CH.bars.length-1&&!(p&&p.time!=null),k=S.sym.key+"|"+S.tf;
+  if(!live||!window.cgMotion)return esc(t);const R=el._roll||(el._roll={});
+  if(R.k!==k){Object.assign(R,{k,t,c:b.close,h:esc(t),at:0});return R.h}
+  if(t===R.t)return Date.now()-R.at<450?R.h:esc(t);// keep a roll on screen until it has finished
+  R.h=cgMotion.roll(R.t,t,b.close>=R.c);R.t=t;R.c=b.close;R.at=Date.now();return R.h}
 function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
   const b=CH.bars[i];if(!b)return;// a stale index while another symbol loads
   const pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
-  const px=pxNow();let h=`<div class="lg1"><i class="cg-live${CH.live?" on":""}" id="cg-live" title="${CH.live?"Live (updates every 10 seconds)":"Market closed"}"></i><b>${esc(S.sym.sym)}</b>${px?` <span class="${px.cls}">${px.html}</span>`:""} · ${tf().l}<span class="lg-ex"> · ${exLab(S.sym)}</span>${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
+  const px=pxNow();let h=`<div class="lg1"><i class="cg-live${CH.live?" on":""}" id="cg-live" title="${CH.live?"Live (updates every 10 seconds)":"Market closed"}"></i><b>${esc(S.sym.sym)}</b>${px?` <span class="${px.cls}">${px.html}</span>`:""} · ${tf().l}<span class="lg-ex"> · ${exLab(S.sym)}</span>${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${cRoll(el,b,i,p)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
   // indicator rows, with a small arrow under them that folds them up into one "⌄ 3" button, like TradingView
   const nI=S.inds.filter(x=>DEF(x.id)).length;
   if(nI&&S.legMin)h+=`<button class="lg-tg min" data-lgt aria-label="Show ${nI} indicator${nI>1?"s":""}" aria-expanded="false">${CHEV_D}<span>${nI}</span></button>`;
@@ -660,7 +666,7 @@ function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x
   if(x.id==="gann")S.gannP={p:x.p,c:x.c};
   // take its lines off the chart first: the rebuild only clears indicators that are still in the list
   if(CH.chart)(x._s||[]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});x._s=null;x._pane=null;S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
-function sheet(title,body,wide){closeSheet();const w=document.createElement("div");w.className="cg-sheet";
+function sheet(title,body,wide){const re=!!q(".cg-sheet");closeSheet(true);const w=document.createElement("div");w.className="cg-sheet"+(re?" re":"");
   w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
   w.querySelector(".cg-sh-b").append(...[body].flat());let downOut=false;w.addEventListener("pointerdown",e=>{downOut=e.target===w});
   // close on a tap outside only when the finger also went down outside: a sheet that moves under the finger (keyboard opening) must not close
@@ -681,7 +687,12 @@ document.addEventListener("focusin",e=>{const w=e.target.closest&&e.target.close
   w.classList.add("kb");const f=e.target;setTimeout(()=>{f.scrollIntoView({block:"nearest"});vvFit()},60);setTimeout(()=>f.scrollIntoView({block:"nearest"}),400)});
 document.addEventListener("focusout",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w)return;
   setTimeout(()=>{if(!isTyping(document.activeElement)||!w.contains(document.activeElement))w.classList.remove("kb")},400)});
-function closeSheet(){const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on")}
+// a sheet that closes slides away as a copy that no code finds any more (class cg-sgh); one sheet replacing another swaps at once
+function dropSheet(now){document.querySelectorAll(".cg-sgh").forEach(g=>g.remove());const w=q(".cg-sheet");if(!w)return;
+  if(now||!window.cgMotion||cgMotion.still()){w.remove();return}
+  w.classList.replace("cg-sheet","cg-sgh");w.classList.remove("re");w.setAttribute("aria-hidden","true");w.inert=true;
+  const done=()=>w.remove();w.addEventListener("animationend",e=>{if(e.target===w.firstElementChild)done()});setTimeout(done,320)}
+function closeSheet(now){dropSheet(now===true);document.body.classList.remove("cg-sheet-on")}
 const h2el=html=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstElementChild};
 const GROUPS=[["gann","Gann"],["over","On the price"],["pane","In their own panel"]];
 let pickQ="";
