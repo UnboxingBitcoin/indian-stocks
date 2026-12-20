@@ -407,6 +407,7 @@ function fitPanes(){// main chart on top, the lower panels under it at their own
 // is gone: while panels rebuild after a timeframe change RSI is briefly a few px tall, and that code took a swipe then as a resize.
 function sizePanes(cb){const el=q("#cg-chart"),full=q("#cg-card").classList.contains("full"),n=CH.panes||0;
   const H0=el.clientHeight,hs=paneHs(n+1).slice(1,4);el.style.setProperty("--cgx",full?"0px":hs.reduce((a,b)=>a+b,0)+"px");CH.fitAt=Date.now();
+  if(CH.chart)fitPanes();// at once too: a panel rebuilt on a timeframe change was 2 px tall for a frame until the next one
   requestAnimationFrame(()=>{if(!CH.chart)return;fitPanes();cb&&cb();requestAnimationFrame(()=>{fitPanes();legend()})})}
 function fillInds(recompute=true){if(!CH.chart||!CH.bars.length)return;const B=bArr();
   for(const inst of S.inds){if(!inst._s)continue;
@@ -631,7 +632,7 @@ function legend(p){
 // Dec 20: the line above each lower panel no longer drags (a swipe meant for the chart kept resizing RSI). A small grip in the middle
 // of that line is the only way to change a panel's height: drag it up for a taller panel, down for a shorter one.
 function grips(){const plot=q(".cg-plot");if(!plot)return;const want=[];
-  if(CH.chart&&CH.panes&&!D.tool){const ps=CH.chart.panes(),m=paneInsts(),top0=plot.getBoundingClientRect().top,w=CH.chart.paneSize(0).width;
+  if(CH.chart&&CH.panes&&!D.tool&&!D.pend&&!q("#cg-card").classList.contains("drawing")){const ps=CH.chart.panes(),m=paneInsts(),top0=plot.getBoundingClientRect().top,w=CH.chart.paneSize(0).width;
     for(let i=1;i<ps.length;i++){if(!m[i])continue;const pe=ps[i].getHTMLElement&&ps[i].getHTMLElement();if(!pe)continue;
       want.push({i,u:m[i].u,y:Math.round(pe.getBoundingClientRect().top-top0),x:Math.round(w/2)})}}
   const old=[...plot.querySelectorAll(".cg-grip")];
@@ -1117,7 +1118,7 @@ function stackLabels(){const out=[],m=CH.main;if(!m||!CH.chart||!CH.bars.length)
   lim=fy==null?-1e9:fy+h;for(const o of dn){o.y=Math.max(o.y,lim);lim=o.y+h}
   return out}
 function hint(t){const h=q("#cg-hint");h.textContent=t||"";h.classList.toggle("on",!!t)}
-function setTool(t){D.tool=t;D.pend=null;D.hover=null;if(t)D.sel=null;drawUI();grips();
+function setTool(t){D.tool=t;D.pend=null;D.hover=null;if(t)D.sel=null;drawUI();
   const n=t&&DTOOLS.find(x=>x[0]===t);hint(n?(n[2]===1?`Tap the chart to place the ${n[1].toLowerCase()}`:"Tap the first point"):"");redraw()}
 function drawUI(){const open=q("#cg-card").classList.contains("drawing");
   q("#cg-dtools").innerHTML=`<button class="dt" data-dt="close" aria-label="Close drawing tools">✕</button>`+DTOOLS.map(([k,n,,ic])=>`<button class="dt${D.tool===k?" on":""}" data-dt="${k}" title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></button>`).join("")
@@ -1128,7 +1129,7 @@ function drawUI(){const open=q("#cg-card").classList.contains("drawing");
   if(s)e.innerHTML=DCOL.map(c=>`<button class="sw${s.c===c?" on":""}" data-col="${c}" style="background:${c}" aria-label="Colour"></button>`).join("")
     +(s.type==="text"?`<button class="dt" data-de="edit">Edit</button>`:["1","2","3"].map(w=>`<button class="dt wd${(s.w||2)==+w?" on":""}" data-w="${w}" aria-label="Line width ${w}"><i style="height:${w}px"></i></button>`).join(""))
     +`<button class="dt" data-de="del" aria-label="Delete drawing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><button class="dt" data-de="done" aria-label="Done">✓</button>`;
-  q("#cg-draw").classList.toggle("on",open)}
+  q("#cg-draw").classList.toggle("on",open);grips()}// the panel grips hide while drawing (Dec 20)
 function askText(cur,done){const body=h2el(`<div class="cg-set"><label class="st-r"><input class="pk-q" type="text" maxlength="80" placeholder="Your note" value="${esc(cur||"")}"></label><div class="st-btns"><button class="pk-b pri" data-ok>Add</button></div></div>`);
   sheet("Text",body);const i=body.querySelector("input");setTimeout(()=>i.focus(),50);
   const ok=()=>{const v=i.value.trim();closeSheet();done(v)};body.querySelector("[data-ok]").onclick=ok;i.onkeydown=e=>{if(e.key==="Enter")ok()}}
