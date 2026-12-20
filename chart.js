@@ -397,20 +397,14 @@ function paneInsts(){const m=[];for(const inst of S.inds){if(!inst._s||!inst._s[
 function paneHs(n,H){const m=paneInsts(),hs=[];let sum=0;for(let i=1;i<n;i++){hs[i]=Math.max(40,(m[i]&&m[i].ph)||PANE_DEF());sum+=hs[i]}
   const cap=H?H*.7:1/0;if(sum>cap){const f=cap/sum;for(let i=1;i<n;i++)hs[i]=Math.max(36,Math.floor(hs[i]*f))}return hs}
 function fitPanes(){// main chart on top, the lower panels under it at their own heights
-  if(!CH.chart)return;const el=q("#cg-chart"),ps=CH.chart.panes();if(ps.length<2)return;const H=el.clientHeight,hs=paneHs(ps.length,H);
+  if(!CH.chart)return;const el=q("#cg-chart"),ps=CH.chart.panes();if(ps.length<2)return;
+  let ta=0;try{ta=CH.chart.timeScale().height()||0}catch(e){}// the date row under the panels is not chart space (Dec 20: panels came out ~7 px short)
+  const H=el.clientHeight-ta,hs=paneHs(ps.length,H);
   let sum=0;for(let i=1;i<ps.length;i++)sum+=hs[i]+1;const h0=Math.max(120,H-sum);CH.paneSet=hs;
   if(Math.abs(ps[0].getHeight()-h0)<2&&ps.slice(1).every((p,i)=>Math.abs(p.getHeight()-hs[i+1])<2))return;
   if(ps[0].setStretchFactor){ps[0].setStretchFactor(h0);for(let i=1;i<ps.length;i++)ps[i].setStretchFactor(hs[i])}else{ps[0].setHeight(h0);for(let i=1;i<ps.length;i++)ps[i].setHeight(hs[i])}}
-// Only a drag on the line between panels changes a panel's height. Heights are read when the finger goes down and again after it
-// lifts; a panel whose height moved by more than 3 px gets its saved height moved by the same amount. (Fixed Dec 15: before, any
-// touch on the chart, such as dragging the RSI price column, saved the panel's measured height, a few px under the set height, so
-// it shrank a little on every touch.)
-const paneNow=()=>{try{return CH.chart.panes().map(p=>Math.round(p.getHeight()))}catch(e){return null}};
-document.addEventListener("pointerdown",e=>{const c=q("#cg-chart");CH.hsDown=c&&c.contains(e.target)&&CH.chart?paneNow():null},true);
-document.addEventListener("pointerup",()=>{const d=CH.hsDown;CH.hsDown=null;if(d)setTimeout(()=>paneDragged(d),80)},true);
-function paneDragged(d){if(!CH.chart||!CH.paneSet)return;const now=paneNow(),m=paneInsts();if(!now||now.length!==d.length)return;let ch=false;
-  for(let i=1;i<now.length;i++){const dh=now[i]-d[i];if(m[i]&&Math.abs(dh)>3){m[i].ph=Math.max(40,Math.round((m[i].ph||CH.paneSet[i]||PANE_DEF())+dh));ch=true}}
-  if(ch){save();sizePanes()}}
+// Dec 20: only the grip changes a panel's height (grips() and gripDrag()). The older code that read pane heights around every touch
+// is gone: while panels rebuild after a timeframe change RSI is briefly a few px tall, and that code took a swipe then as a resize.
 function sizePanes(cb){const el=q("#cg-chart"),full=q("#cg-card").classList.contains("full"),n=CH.panes||0;
   const H0=el.clientHeight,hs=paneHs(n+1).slice(1,4);el.style.setProperty("--cgx",full?"0px":hs.reduce((a,b)=>a+b,0)+"px");CH.fitAt=Date.now();
   requestAnimationFrame(()=>{if(!CH.chart)return;fitPanes();cb&&cb();requestAnimationFrame(()=>{fitPanes();legend()})})}
@@ -1123,7 +1117,7 @@ function stackLabels(){const out=[],m=CH.main;if(!m||!CH.chart||!CH.bars.length)
   lim=fy==null?-1e9:fy+h;for(const o of dn){o.y=Math.max(o.y,lim);lim=o.y+h}
   return out}
 function hint(t){const h=q("#cg-hint");h.textContent=t||"";h.classList.toggle("on",!!t)}
-function setTool(t){D.tool=t;D.pend=null;D.hover=null;if(t)D.sel=null;drawUI();
+function setTool(t){D.tool=t;D.pend=null;D.hover=null;if(t)D.sel=null;drawUI();grips();
   const n=t&&DTOOLS.find(x=>x[0]===t);hint(n?(n[2]===1?`Tap the chart to place the ${n[1].toLowerCase()}`:"Tap the first point"):"");redraw()}
 function drawUI(){const open=q("#cg-card").classList.contains("drawing");
   q("#cg-dtools").innerHTML=`<button class="dt" data-dt="close" aria-label="Close drawing tools">✕</button>`+DTOOLS.map(([k,n,,ic])=>`<button class="dt${D.tool===k?" on":""}" data-dt="${k}" title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></button>`).join("")
@@ -1245,7 +1239,7 @@ function create(){
   // the finger or mouse can be let go anywhere on the page (often past the chart's edge), so the release is caught on the whole page
   let down=false;["pointerdown","touchstart"].forEach(ev=>el.addEventListener(ev,()=>{down=true},{passive:true}));
   ["pointerup","touchend","pointercancel","touchcancel"].forEach(ev=>document.addEventListener(ev,()=>{if(down){down=false;after()}},{passive:true}));
-  new ResizeObserver(()=>requestAnimationFrame(()=>{if(Date.now()-(CH.fitAt||0)<1500)fitPanes();legend()})).observe(el);
+  new ResizeObserver(()=>requestAnimationFrame(()=>{fitPanes();legend()})).observe(el);// Dec 20: any size change (rotate, app bars) puts the panels back at their set heights; the price chart takes the rest
   q("#cg-latest").onclick=()=>toLatest();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
   if(q("#cg-tick"))q("#cg-tick").onclick=openWatch;q("#cg-wlb").onclick=openWatch;
