@@ -87,7 +87,13 @@ const tf=()=>allTfs().find(t=>t.k===S.tf)||TFS.find(t=>t.k==="1d");
 const tzOff=()=>-new Date().getTimezoneOffset()*60;
 // Intraday bars are shown in local time (like TradingView); daily and longer bars sit on their dates.
 const toT=(ms,t)=>Math.floor(ms/1000)+(t.sec<86400?tzOff():0);
-const NF={},nf=(d,loc="en-IN")=>NF[loc+d]||(NF[loc+d]=new Intl.NumberFormat(loc,{minimumFractionDigits:d,maximumFractionDigits:d}));// one formatter per decimal count (the price column formats many numbers each frame)
+// numbers with commas and a fixed count of decimals: Indian grouping (12,34,567.00) or, for lower panels, en-US (1,234,567.00).
+// Written by hand (Dec 20, same as Crypto Gann): the price columns format many numbers on every frame of a drag, and the
+// browser's number formatter was one of the slowest parts of it on phones
+const fmtN=(v,d,ind)=>{let s=Math.abs(v).toFixed(d);const i=s.indexOf("."),w=i<0?s:s.slice(0,i);
+  if(w.length>3)s=(ind?w.slice(0,-3).replace(/\B(?=(\d{2})+(?!\d))/g,",")+","+w.slice(-3):w.replace(/\B(?=(\d{3})+(?!\d))/g,","))+(i<0?"":s.slice(i));
+  return v<0&&/[1-9]/.test(s)?"-"+s:s};
+const NF={},nf=(d,loc="en-IN")=>NF[loc+d]||(NF[loc+d]={format:v=>fmtN(+v,d,loc==="en-IN")});// one formatter per decimal count (the price column formats many numbers each frame)
 const fp=v=>v==null||isNaN(v)?"–":nf(2).format(v);
 const fv=v=>{const a=Math.abs(v),s=v<0?"-":"";return a>=1e7?s+(a/1e7).toFixed(2)+"Cr":a>=1e5?s+(a/1e5).toFixed(2)+"L":a>=1e3?s+(a/1e3).toFixed(2)+"K":v.toFixed(2)};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -297,12 +303,17 @@ function setSym(x){if(!x||!x.key)return;const same=S.sym.key===x.key;S.sym={sym:
 /* ---------- chart ---------- */
 function heikin(b){const o=[];b.forEach((x,i)=>{const c=(x.open+x.high+x.low+x.close)/4,p=o[i-1],op=p?(p.open+p.close)/2:(x.open+x.close)/2;
   o.push({time:x.time,open:op,high:Math.max(x.high,op,c),low:Math.min(x.low,op,c),close:c})});return o}
-function colors(){const cs=getComputedStyle(document.documentElement),v=k=>cs.getPropertyValue(k).trim();
+// Dec 20 (same as Crypto Gann): colours are read once per theme, not on every frame (the RSI band and other drawings asked for them
+// on each frame of a drag, and reading the page's styles there slowed touch on phones)
+let COL=null;const colReset=()=>{COL=null};
+try{new MutationObserver(colReset).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","class","style"]});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",colReset)}catch(e){}
+function colors(){return COL||(COL=colorsNow())}
+function colorsNow(){const cs=getComputedStyle(document.documentElement),v=k=>cs.getPropertyValue(k).trim();
   const dark=cs.colorScheme==="dark"||["night","noir"].includes(document.documentElement.getAttribute("data-theme"));
   return{dark,bg:dark?(v("--card")||"#000"):"#ffffff",text:v("--muted")||"#555",ink:v("--ink")||"#111",grid:"rgba(0,0,0,0)",
     border:dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.15)",cross:dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)",label:dark?"#363a45":"#131722",
     lvl:dark?"rgba(255,255,255,.28)":"rgba(0,0,0,.25)"}}
-function chartTheme(){if(!CH.chart)return;const c=colors();
+function chartTheme(){if(!CH.chart)return;COL=null;const c=colors();
   CH.chart.applyOptions({layout:{background:{type:"solid",color:c.bg},textColor:c.text,panes:{separatorColor:c.border,separatorHoverColor:c.dark?"rgba(110,149,255,.25)":"rgba(41,98,255,.15)"}},
     grid:{vertLines:{color:c.grid},horzLines:{color:c.grid}},
     rightPriceScale:{borderColor:c.border},timeScale:{borderColor:c.border},
@@ -423,8 +434,10 @@ function fillInds(recompute=true){if(!CH.chart||!CH.bars.length)return;const B=b
     r.plots.forEach((pl,k)=>inst._s[k]&&inst._s[k].setData(plotData(pl)))}
   paneSc();CH.gp&&CH.gp.req&&CH.gp.req()}
 let tickT=0,tickNew=false;
+const fingerOn=()=>CH.pd&&Date.now()-CH.pd<15000;// a finger on the chart (a missed lift counts for 15 s at most)
 function tickInds(isNew){tickNew=tickNew||isNew;if(tickT)return;
-  tickT=setTimeout(()=>{tickT=0;const nw=tickNew;tickNew=false;if(!CH.chart||!CH.bars.length)return;const B=bArr(),n=CH.bars.length;
+  tickT=setTimeout(()=>{tickT=0;if(fingerOn()){tickInds(false);return}// a finger is on the chart: sum up after it lifts, so a drag stays smooth
+    const nw=tickNew;tickNew=false;if(!CH.chart||!CH.bars.length)return;const B=bArr(),n=CH.bars.length;
     for(const inst of S.inds){if(!inst._s||inst.id==="vol")continue;compute(inst,B);const r=inst._r;if(!r)continue;
       r.plots.forEach((pl,k)=>{const s=inst._s[k];if(!s)return;
         if(pl.d.length>n){s.setData(plotData(pl));return}// shifted forward (Ichimoku cloud)
@@ -570,7 +583,7 @@ function pushLive(b){// b: one bar from the live feed
   if(isNew){if(CH.drawn)CH.drawn.n=a.length;setFut();// the view moves on with a new candle when the latest candle was in sight
     const g=lr?lr.to-(a.length-2):null;if(g!=null&&g>=-1&&g<FUT)try{CH.chart.timeScale().setVisibleLogicalRange({from:lr.from+1,to:lr.to+1})}catch(e){}}
   if(S.inds.some(x=>x._s&&x.id!=="vol"))tickInds(isNew);
-  if(!CH.lf)CH.lf=requestAnimationFrame(()=>{CH.lf=0;if(!CH.hover)legend();header()})}// once per frame, however many bars arrive
+  if(!CH.lf)CH.lf=requestAnimationFrame(()=>{CH.lf=0;if(fingerOn()){CH.lgDue=1;return}if(!CH.hover)legend();header()})}// once per frame, however many bars arrive
 
 /* ---------- live feed (Upstox has no free stream, so today's bars are polled while the market is open) ---------- */
 function stopLive(){clearInterval(CH.poll);CH.poll=null}
@@ -627,9 +640,8 @@ function legend(p){
   if(el._h!==h){el._h=h;el.innerHTML=h}// unchanged text is left alone (live prices redraw this many times)
   // one small legend at the top of each lower panel
   const plot=q(".cg-plot"),out=[];
-  if(CH.chart&&CH.panes&&!S.legMin){const ps=CH.chart.panes(),top0=plot.getBoundingClientRect().top;
-    for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;const pe=ps[inst._pane].getHTMLElement&&ps[inst._pane].getHTMLElement();
-      let top;if(pe)top=pe.getBoundingClientRect().top-top0;else{top=0;try{for(let k=0;k<inst._pane;k++)top+=CH.chart.paneSize(k).height+1}catch(e){continue}}// a panel not laid out yet gets its legend on the next draw
+  if(CH.chart&&CH.panes&&!S.legMin){const ps=CH.chart.panes(),tops=paneTops();
+    for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;const top=tops[inst._pane];
       out.push([top+4,"cg-legend cg-plg"+(inst.fold?" fold":""),inst.fold?`<button class="lg-tg min" data-plf="${inst.u}" aria-label="Show ${esc(instName(inst,true))}" aria-expanded="false">${CHEV_D}<span>${esc(DEF(inst.id).short||DEF(inst.id).name)}</span></button>`
         :`<div class="plg-w">${indRow(inst,i)}<button class="lg-tg" data-plf="${inst.u}" aria-label="Fold ${esc(instName(inst,true))}" aria-expanded="true">${CHEV_U}</button></div>`])}}
   const old=[...plot.querySelectorAll(".cg-plg")];
@@ -638,10 +650,19 @@ function legend(p){
   grips()}
 // Dec 20: the line above each lower panel no longer drags (a swipe meant for the chart kept resizing RSI). A small grip in the middle
 // of that line is the only way to change a panel's height: drag it up for a taller panel, down for a shorter one.
+/* each panel's top inside the chart area. Measuring the page on every frame made touch on the panels slow on phones (Dec 20, same as
+   Crypto Gann), so the tops are measured once and again only when a panel's height or the chart's size changes */
+let PT={k:"",t:[],x:0};
+const psz=i=>{try{return CH.chart.paneSize(i)}catch(e){return null}};// a panel added a moment ago has no size until the chart lays it out
+function paneTops(){const plot=q(".cg-plot"),ps=CH.chart.panes();let k=String(ps.length),fresh=false;
+  for(let i=0;i<ps.length;i++){const z=psz(i);if(!z){fresh=true;break}k+=","+z.height+","+z.width}
+  if(fresh||k!==PT.k){const top0=plot.getBoundingClientRect().top,t=[];let y=0;
+    for(let i=0;i<ps.length;i++){const pe=ps[i].getHTMLElement&&ps[i].getHTMLElement();t.push(pe?pe.getBoundingClientRect().top-top0:y);y+=((psz(i)||{}).height||0)+1}
+    PT={k:fresh?"":k,t,x:Math.round(plot.clientWidth/2)}}
+  return PT.t}
 function grips(){const plot=q(".cg-plot");if(!plot)return;const want=[];
-  if(CH.chart&&CH.panes&&!D.tool&&!D.pend&&!q("#cg-card").classList.contains("drawing")){const ps=CH.chart.panes(),m=paneInsts(),top0=plot.getBoundingClientRect().top,w=CH.chart.paneSize(0).width;
-    for(let i=1;i<ps.length;i++){if(!m[i])continue;const pe=ps[i].getHTMLElement&&ps[i].getHTMLElement();if(!pe)continue;
-      want.push({i,u:m[i].u,y:Math.round(pe.getBoundingClientRect().top-top0),x:Math.round(plot.clientWidth/2)})}}
+  if(CH.chart&&CH.panes&&!D.tool&&!D.pend&&!q("#cg-card").classList.contains("drawing")){const ps=CH.chart.panes(),m=paneInsts(),tops=paneTops();
+    for(let i=1;i<ps.length;i++){if(!m[i])continue;want.push({i,u:m[i].u,y:Math.round(tops[i]),x:PT.x})}}
   const old=[...plot.querySelectorAll(".cg-grip")];
   while(old.length>want.length)old.pop().remove();
   want.forEach((g,k)=>{let d=old[k];if(!d){d=document.createElement("div");d.className="cg-grip";d.setAttribute("role","separator");
@@ -706,7 +727,7 @@ if(window.visualViewport){visualViewport.addEventListener("resize",vvFit);visual
 // Typing on a touch screen: lift the sheet to the top half, whatever the browser reports about the keyboard.
 // Some Android browsers and app wrappers (WebView) never report the keyboard, so measuring it alone is not enough.
 const isTyping=e=>e&&/^(INPUT|TEXTAREA)$/.test(e.tagName)&&!/^(checkbox|radio|color|range|button|submit)$/.test(e.type);
-const coarse=()=>matchMedia("(pointer:coarse)").matches;
+const MQC=matchMedia("(pointer:coarse)"),coarse=()=>MQC.matches;
 document.addEventListener("focusin",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w||!isTyping(e.target)||!coarse())return;
   w.classList.add("kb");const f=e.target;setTimeout(()=>{f.scrollIntoView({block:"nearest"});vvFit()},60);setTimeout(()=>f.scrollIntoView({block:"nearest"}),400)});
 document.addEventListener("focusout",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w)return;
@@ -1510,7 +1531,10 @@ function create(){
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
   CH.fut=CH.chart.addSeries(L.LineSeries,{color:"rgba(0,0,0,0)",lineVisible:false,pointMarkersVisible:false,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,priceFormat:PX});// holds only empty future bars, so the time axis shows dates to the right
   mainSeries();chartTheme();
-  CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);legend(p);if(window.igAlerts)igAlerts.cross(p)});
+  // the legend follows the crosshair once per frame: a finger scrolling the chart moves the crosshair many times a frame, and
+  // rebuilding the legend each time made dragging slow on phones (Dec 20, same as Crypto Gann)
+  let cmP=null,cmF=0;
+  CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);cmP=p;if(!cmF)cmF=requestAnimationFrame(()=>{cmF=0;const p=cmP;legend(p);if(window.igAlerts)igAlerts.cross(p)})});
   CH.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;
     q("#cg-latest").classList.toggle("on",r.to<CH.bars.length-3);
     if(r.from<60)loadOlder()});
@@ -1527,8 +1551,8 @@ function create(){
     let a=lg?Math.log(v.from):v.from,b=lg?Math.log(v.to):v.to;const m=(a+b)/2,hw=(b-a)/2*f;a=m-hw;b=m+hw;
     sc.applyOptions({autoScale:false});sc.setVisibleRange(lg?{from:Math.exp(a),to:Math.exp(b)}:{from:a,to:b});after()},{capture:true,passive:false});
   // the finger or mouse can be let go anywhere on the page (often past the chart's edge), so the release is caught on the whole page
-  let down=false;["pointerdown","touchstart"].forEach(ev=>el.addEventListener(ev,()=>{down=true},{passive:true}));
-  ["pointerup","touchend","pointercancel","touchcancel"].forEach(ev=>document.addEventListener(ev,()=>{if(down){down=false;after()}},{passive:true}));
+  let down=false;["pointerdown","touchstart"].forEach(ev=>el.addEventListener(ev,()=>{down=true;CH.pd=Date.now()},{passive:true,capture:true}));
+  ["pointerup","touchend","pointercancel","touchcancel"].forEach(ev=>document.addEventListener(ev,()=>{CH.pd=0;if(CH.lgDue){CH.lgDue=0;requestAnimationFrame(()=>{if(!CH.hover)legend();header()})}if(down){down=false;after()}},{passive:true,capture:true}));
   new ResizeObserver(()=>requestAnimationFrame(()=>{fitPanes();legend()})).observe(el);// Dec 20: any size change (rotate, app bars) puts the panels back at their set heights; the price chart takes the rest
   q("#cg-latest").onclick=()=>toLatest();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
