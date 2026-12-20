@@ -24,6 +24,7 @@ const TFS=[
   {k:"1M",l:"1M",sec:2592000,u:"months",n:1},{k:"3M",l:"3M",sec:7776000,u:"months",n:1,g:{mo:3}},
   {k:"6M",l:"6M",sec:15552000,u:"months",n:1,g:{mo:6}},{k:"12M",l:"12M",sec:31536000,u:"months",n:1,g:{mo:12}}];
 const FAV0=["5m","15m","1h","1d","1w","1M"];
+const TFB0=["5m","10m","15m","1h","4h","1d","1w","1M"];// the quick timeframe row (Dec 20, same as Crypto Gann): 10m is a custom interval (Upstox serves 10-minute candles)
 const TYPES=[["candles","Candles"],["hollow","Hollow candles"],["bars","Bars"],["ha","Heikin Ashi"],["line","Line"],["area","Area"]];
 const MAX_BARS=20000;
 
@@ -43,7 +44,8 @@ S.wls.forEach(w=>{if(!Array.isArray(w.s))w.s=[];w.n=String(w.n||"Watchlist")});
 if(!(S.wlc>=0&&S.wlc<S.wls.length))S.wlc=0;
 if(!Array.isArray(S.inds))S.inds=[{u:1,id:"vol"},{u:2,id:"gann"}];
 if(!Array.isArray(S.fav)||!S.fav.length)S.fav=FAV0.slice();
-if(!Array.isArray(S.cust))S.cust=[]}
+if(!Array.isArray(S.cust))S.cust=[];
+if(!Array.isArray(S.tfBar)){S.tfBar=TFB0.slice();if(!S.cust.includes("10m"))S.cust.push("10m")}}
 norm();
 const save=()=>{try{localStorage.setItem("ig-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}mirror();if(window.igSync)igSync.touch()};
 /* Keep what's saved on this phone (settings, indicators, drawings, watchlists) through site updates:
@@ -830,6 +832,22 @@ function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Int
       save();if(S.tf===k){S.tf="1d";CH.keep=null;toolbar();reload()}else toolbar();draw()}
     else if(a){closeSheet();setTf(a.dataset.go)}
     else if(b){const k=b.dataset.star,i=S.fav.indexOf(k);if(i>=0){if(S.fav.length>1)S.fav.splice(i,1)}else S.fav.push(k);save();toolbar();draw()}}}
+/* quick timeframe row (Dec 20, same as Crypto Gann): a row of buttons above the stock and timeframe wheels; one tap switches, no rolling. ✎ picks which */
+function tfBar(){const el=q("#cg-tfb");if(!el)return;const A=allTfs(),ks=S.tfBar.filter(k=>A.some(t=>t.k===k));
+  el.innerHTML=ks.map(k=>{const t=A.find(x=>x.k===k);return`<button type="button" class="tfb-b${k===S.tf?" on":""}" data-tfb="${k}" aria-pressed="${k===S.tf}" aria-label="${ivName(t)}">${esc(t.l)}</button>`}).join("")
+    +`<button type="button" class="tfb-e" data-tfbe="1" aria-label="Choose the quick timeframes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L18 9a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button>`;
+  el.onclick=e=>{const b=e.target.closest("[data-tfb]");if(b){setTf(b.dataset.tfb);return}if(e.target.closest("[data-tfbe]"))tfBarEdit()};
+  const on=el.querySelector(".tfb-b.on");if(on&&el.scrollWidth>el.clientWidth)on.scrollIntoView({block:"nearest",inline:"nearest"})}
+function tfBarEdit(){const body=h2el(`<div class="cg-set tfb-set"></div>`);sheet("Quick timeframes",body);
+  const draw=()=>{const A=allTfs();body.innerHTML=`<p class="ds-note">Tick up to 10 timeframes for the row above the wheels.</p>`
+    +TGR.map(([g,f])=>{const ts=A.filter(f);return ts.length?`<div class="st-g">${g}</div>`+ts.map(t=>`<label class="st-r"><input type="checkbox" data-k="${t.k}"${S.tfBar.includes(t.k)?" checked":""}><span>${esc(t.l)}</span><span class="tfb-d">${ivName(t)}${t.c?" · custom":""}</span></label>`).join(""):""}).join("")
+    +`<div class="st-btns"><button type="button" class="pk-b" data-cust="1">Add a custom interval</button><button type="button" class="pk-b" data-def="1">Reset</button><button type="button" class="pk-b pri" data-ok="1">Done</button></div>`};
+  draw();
+  body.onchange=e=>{const c=e.target.closest("[data-k]");if(!c)return;const k=c.dataset.k,A=allTfs();
+    if(c.checked){if(S.tfBar.length>=10){c.checked=false;toast("Up to 10 timeframes");return}S.tfBar.push(k)}else S.tfBar=S.tfBar.filter(x=>x!==k);
+    const sec=k=>(A.find(t=>t.k===k)||{sec:1e12}).sec;S.tfBar.sort((a,b)=>sec(a)-sec(b));save();tfBar()};
+  body.onclick=e=>{if(e.target.closest("[data-ok]"))closeSheet();else if(e.target.closest("[data-cust]"))openIntervals();
+    else if(e.target.closest("[data-def]")){S.tfBar=TFB0.slice();if(!S.cust.includes("10m"))S.cust.push("10m");save();toolbar();draw()}}}
 function ivName(t){const n=parseInt(t.k),u=t.k.replace(/\d+/,"");
   const w={m:"minute",h:"hour",d:"day",w:"week",M:"month"}[u]||"";return`${n} ${w}${n>1?"s":""}`}
 function syncAuto(){if(!CH.chart)return;
@@ -930,7 +948,7 @@ const SW=mkWheel("#cg-swheel",{slow:IOS?1/0.7:1,keys:()=>swList().map(x=>x.key),
   side:{keys:()=>S.wls.map(w=>w.n),cur:()=>S.wlc,set:i=>{S.wlc=i;save();const l=wl().s;if(l.length)setSym(l[0]);stockBar();if(!l.length)toast(wl().n+" is empty")}}});
 function toolbar(){
   // bottom bar, like TradingView's phone app: one pill with the stock and timeframe wheels, one with drawing tools, indicators and more. Cubes and Reset sit in the top row; undo and redo under the drawing tools
-  TW.sync();TW2.sync();tfRow();
+  TW.sync();TW2.sync();tfRow();tfBar();
   const n=S.inds.filter(x=>x.id!=="vol"&&x.id!=="gann").length;q("#cg-n").textContent=n?n:"";
   q("#cg-fx").onclick=openPicker;
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide);q("#cg-gann").classList.toggle("on",!!g);q("#cg-gann").setAttribute("aria-pressed",g?"true":"false");
