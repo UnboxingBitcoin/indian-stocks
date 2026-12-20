@@ -7,7 +7,7 @@
 // zoom (pinch and wheel) and price column drag 40% faster than the library's own (user, Dec 13); read by two small patches
 // in the vendored library (time zoom Kd and price-axis drag d_), the same as on Crypto Gann
 self.__lwcZoom=2.1;self.__lwcScale=1.4;
-const LIB="vendor/lightweight-charts.standalone.production.js?v=3",INDJS="indicators.js?v=10";
+const LIB="vendor/lightweight-charts.standalone.production.js?v=3",INDJS="indicators.js?v=11";
 const UPX="https://api.upstox.com/v3/historical-candle/";
 const SYMS="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/syms.json";
 const MEMB="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/members.json";// each index's stocks, built daily with the stock list
@@ -48,6 +48,8 @@ if(!S.gnC){S.gnC=1;S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},
   (S.inds||[]).filter(x=>x&&x.id==="gann").forEach(fx);if(S.gannP)fx(S.gannP)}// Dec 20: the cube colours above, once, on saved settings too ("Keep it default")
 // Dec 20: Key levels lines 1 px and 50% ("make the line 1px and 50% opacity"): saved widths go back to 1 and each colour keeps its hue at 50%
 if(!S.lv50){S.lv50=1;(S.inds||[]).filter(x=>x&&x.id==="lvl").forEach(g=>{delete g.w;if(Array.isArray(g.c))g.c=g.c.map(c=>{const m=/^#([0-9a-f]{6})/i.exec(String(c||""));return m?"#"+m[1]+"80":c})})}
+// Dec 20: Key levels lines at 30% ("50% is still strong, make it 30%"): each saved colour keeps its hue at 30%
+if(!S.lv30){S.lv30=1;(S.inds||[]).filter(x=>x&&x.id==="lvl").forEach(g=>{if(Array.isArray(g.c))g.c=g.c.map(c=>{const m=/^#([0-9a-f]{6})/i.exec(String(c||""));return m?"#"+m[1]+"4d":c})})}
 if(!S.gn50){S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},{lw:1,opP:50,opS:50,opT:50,op:50})};(S.inds||[]).filter(x=>x&&x.id==="gann").forEach(fx);if(S.gannP)fx(S.gannP)}
 // watchlists: [{n:name,s:[{sym,name,key,ex}]}], wlc = the selected one
 // the built-in Indices list (main NSE and BSE indices), added once; if it is deleted it stays deleted
