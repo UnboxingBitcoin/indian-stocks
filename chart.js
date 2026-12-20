@@ -839,7 +839,8 @@ function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Int
     else if(b){const k=b.dataset.star,i=S.fav.indexOf(k);if(i>=0){if(S.fav.length>1)S.fav.splice(i,1)}else S.fav.push(k);save();toolbar();draw()}}}
 /* sideways timeframe wheel (Dec 20, same as Crypto Gann; XW here because TW is the timeframe wheel): above the stock and timeframe wheels. The timeframe in use sits in the middle; swipe left or right and
    the one that stops in the middle is picked (no pop-up list). Tap one to bring it to the middle. ✎ picks which ones, as many as you like */
-const XW={pos:0,keys:[],anim:0};const XWW=56;// item width
+const XW={pos:0,keys:[],anim:0};const XWW=45;// spacing at the middle (Dec 20: 20% closer than 56)
+const XWS=1.25,XWA=.33;// swipe speed (25% faster), angle per step on the curve (radians): items bend away and close up toward the edges
 function twKeys(){const A=allTfs(),ks=S.tfBar.filter(k=>A.some(t=>t.k===k));if(!ks.includes(S.tf)&&A.some(t=>t.k===S.tf))ks.push(S.tf);
   const sec=k=>A.find(t=>t.k===k).sec;return ks.sort((a,b)=>sec(a)-sec(b))}
 function tfBar(){const el=q("#cg-tfb");if(!el)return;const A=allTfs(),ks=twKeys();
@@ -847,27 +848,31 @@ function tfBar(){const el=q("#cg-tfb");if(!el)return;const A=allTfs(),ks=twKeys(
     el.innerHTML=`<div class="tfw" role="listbox" aria-label="Timeframe: swipe left or right, or tap one"><div class="tfw-in">${ks.map((k,i)=>{const t=A.find(x=>x.k===k);return`<button type="button" class="tfw-i" role="option" data-tfb="${k}" data-i="${i}" aria-label="${ivName(t)}">${esc(t.l)}</button>`}).join("")}</div></div>`
       +`<button type="button" class="tfb-e" data-tfbe="1" aria-label="Choose the timeframes on this wheel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L18 9a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button>`;
     el.querySelector(".tfb-e").onclick=()=>tfBarEdit();twWire(el.querySelector(".tfw"));XW.pos=Math.max(0,ks.indexOf(S.tf));twDraw();return}
-  const i=ks.indexOf(S.tf);if(i>=0&&!XW.drag&&!XW.anim&&Math.round(XW.pos)!==i)twTo(i,false);else twDraw()}
-function twDraw(){const w=q("#cg-tfb .tfw");if(!w)return;const inn=w.firstElementChild,cw=w.clientWidth||300;
-  inn.style.transform=`translateX(${(cw/2-(XW.pos+.5)*XWW).toFixed(1)}px)`;
-  inn.querySelectorAll(".tfw-i").forEach((b,i)=>{const d=Math.abs(i-XW.pos),on=XW.keys[i]===S.tf;b.style.opacity=(d<.5?1:Math.max(.22,.62-(d-1)*.12)).toFixed(2);
+  const i=ks.indexOf(S.tf);if(i>=0&&!XW.drag&&!XW.anim&&twMod(Math.round(XW.pos))!==i)twTo(twNear(i,XW.pos),false);else twDraw()}
+// the wheel loops (Dec 20): after the longest timeframe comes the shortest again, both ways. XW.pos runs freely; the item shown at the
+// middle is keys[pos mod n], and each item is drawn at its nearest turn of the loop
+const twN=()=>XW.keys.length||1,twMod=x=>((x%twN())+twN())%twN(),twNear=(i,p)=>{const n=twN();let d=twMod(i-p);if(d>n/2)d-=n;return p+d};
+function twDraw(){const w=q("#cg-tfb .tfw");if(!w)return;const inn=w.firstElementChild,cw=w.clientWidth||300,Rr=XWW/XWA;
+  inn.querySelectorAll(".tfw-i").forEach((b,i)=>{const dd=twNear(i,XW.pos)-XW.pos,a=dd*XWA,vis=Math.abs(a)<1.15;// on a drum seen from the front: x = R·sin(angle)
+    b.style.visibility=vis?"":"hidden";if(vis){const x=Rr*Math.sin(a),sc=.72+.28*Math.cos(a);b.style.transform=`translateX(${(cw/2+x).toFixed(1)}px) translateX(-50%) scale(${sc.toFixed(3)})`}
+    const d=Math.abs(dd),on=XW.keys[i]===S.tf;b.style.opacity=(d<.5?1:Math.max(.2,.62-(d-1)*.13)).toFixed(2);
     b.classList.toggle("mid",d<.5);b.classList.toggle("on",on);b.setAttribute("aria-selected",on)})}
-function twTo(i,pick){i=Math.max(0,Math.min(XW.keys.length-1,i));const from=XW.pos,t0=performance.now(),dur=Math.min(380,140+Math.abs(i-from)*60);cancelAnimationFrame(XW.anim);
+function twTo(i,pick){i=Math.round(i);const from=XW.pos,t0=performance.now(),dur=Math.min(380,140+Math.abs(i-from)*60);cancelAnimationFrame(XW.anim);
   let last=Math.round(from);
   const step=now=>{const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);XW.pos=from+(i-from)*e;if(Math.round(XW.pos)!==last){last=Math.round(XW.pos);if(pick)buzz()}twDraw();
-    if(k<1)XW.anim=requestAnimationFrame(step);else{XW.anim=0;XW.pos=i;twDraw();if(pick&&XW.keys[i]!==S.tf)setTf(XW.keys[i])}};
+    if(k<1)XW.anim=requestAnimationFrame(step);else{XW.anim=0;XW.pos=twMod(i);twDraw();const key=XW.keys[twMod(i)];if(pick&&key!==S.tf)setTf(key)}};
   XW.anim=requestAnimationFrame(step)}
 function twWire(w){let g=null;
   w.addEventListener("pointerdown",e=>{if(e.button>0)return;cancelAnimationFrame(XW.anim);XW.anim=0;g={id:e.pointerId,x:e.clientX,p:XW.pos,moved:false,last:Math.round(XW.pos),hist:[[e.clientX,performance.now()]]};
     try{w.setPointerCapture(e.pointerId)}catch(x){}});
   w.addEventListener("pointermove",e=>{if(!g||g.id!==e.pointerId)return;const dx=e.clientX-g.x;if(!g.moved&&Math.abs(dx)<6)return;g.moved=true;XW.drag=true;
-    const n=XW.keys.length;let p=g.p-dx/XWW;if(p<0)p=p*.35;if(p>n-1)p=n-1+(p-n+1)*.35;XW.pos=p;
-    const r=Math.round(Math.max(0,Math.min(n-1,p)));if(r!==g.last){g.last=r;buzz()}
+    XW.pos=g.p-dx*XWS/XWW;
+    const r=Math.round(XW.pos);if(r!==g.last){g.last=r;buzz()}
     g.hist.push([e.clientX,performance.now()]);if(g.hist.length>6)g.hist.shift();twDraw()});
   const up=e=>{if(!g||g.id!==e.pointerId)return;const G=g;g=null;XW.drag=false;try{w.releasePointerCapture(e.pointerId)}catch(x){}
-    if(!G.moved){if(e.type!=="pointerup")return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest(".tfw-i");if(b)twTo(+b.dataset.i,true);return}
+    if(!G.moved){if(e.type!=="pointerup")return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest(".tfw-i");if(b)twTo(twNear(+b.dataset.i,XW.pos),true);return}
     const h=G.hist,a=h[0],z=h[h.length-1],dt=Math.max(1,z[1]-a[1]),v=(z[0]-a[0])/dt;// px per ms
-    const fling=Math.abs(v)>.3?-v*180/XWW:0;twTo(Math.round(XW.pos+fling),true)};
+    const fling=Math.abs(v)>.3?-v*XWS*180/XWW:0;twTo(Math.round(XW.pos+fling),true)};
   w.addEventListener("pointerup",up);w.addEventListener("pointercancel",up);
   w.addEventListener("touchmove",e=>{if(XW.drag&&e.cancelable)e.preventDefault()},{passive:false});
   // a mouse wheel or trackpad: one step per notch
