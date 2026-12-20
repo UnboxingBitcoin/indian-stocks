@@ -7,11 +7,22 @@
 // zoom (pinch and wheel) and price column drag 40% faster than the library's own (user, Dec 13); read by two small patches
 // in the vendored library (time zoom Kd and price-axis drag d_), the same as on Crypto Gann
 self.__lwcZoom=2.1;self.__lwcScale=1.4;
-const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=7";
+const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=8";
 const UPX="https://api.upstox.com/v3/historical-candle/";
 const SYMS="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/syms.json";
 const MEMB="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/members.json";// each index's stocks, built daily with the stock list
-const UP="#00875a",DN="#d32f2f",BLUE="#2962ff";// Dec 20 (same as Crypto Gann): deeper green and red ("I want the red and green color very dark"; were #26a69a and #ef5350)
+const BLUE="#2962ff";
+/* Dec 20 (same as Crypto Gann): candle colour sets, one choice for the light themes and one for the dark (••• › Theme). TradingView's
+   green and red are the light default; the deep pair stays as a choice; dark mode has its own sets, White and yellow (white up, yellow
+   down) first and default ("give one option of white and yellow candle ... make it default in dark mode"). */
+const CSETS=[["tv","TradingView","#089981","#f23645"],["deep","Deep","#00875a","#d32f2f"],["classic","Classic","#26a69a","#ef5350"],["ink","Black and red","#131722","#f23645"],["blue","Blue and red","#2962ff","#f23645"]];
+const DSETS=[["wy","White and yellow","#ffffff","#ffd600"],["tv","TradingView","#089981","#f23645"],["white","White and red","#e0e3eb","#f23645"],["neon","Neon","#00e676","#ff1744"],["classic","Classic","#26a69a","#ef5350"],["whiteblue","White and blue","#e0e3eb","#2962ff"]];
+let UP="#089981",DN="#f23645";
+function candleSet(){const dk=colors().dark,L=dk?DSETS:CSETS,k=dk?S.cuD:S.cuL;return L.find(x=>x[0]===k)||L[0]}
+function candleCols(){const c=candleSet();UP=c[2];DN=c[3];const r=document.documentElement.style;r.setProperty("--cg-up",UP);r.setProperty("--cg-dn",DN)}
+/* in dark mode a black line (like an RSI average set to black) turns light, and in light mode a white one turns dark */
+function cx(c){const v=typeof c==="string"&&rgbOf(c);if(!v)return c;const L=(.2126*v[0]+.7152*v[1]+.0722*v[2])/255,dk=colors().dark;
+  if(dk&&L<.2)return`rgba(209,212,220,${v[3]})`;if(!dk&&L>.92)return`rgba(19,23,34,${v[3]})`;return c}
 const IST=19800000,SESS=555;// IST is UTC+5:30; the session opens at 9:15 (555 minutes after midnight)
 const DEF_SYM={sym:"NIFTY 50",name:"Nifty 50",key:"NSE_INDEX|Nifty 50",ex:"I"};
 // u, n: the Upstox unit and interval fetched; g: how those bars group into this timeframe (when Upstox has no such interval)
@@ -31,6 +42,9 @@ const MAX_BARS=20000;
 const S={tf:"1d",type:"candles",log:false,inv:false,inds:null,gannP:null,sym:null,recent:[],wls:null,wlc:0};
 let saved={};try{saved=JSON.parse(localStorage.getItem("ig-chart")||"{}")}catch(e){}
 Object.assign(S,saved);
+if(!S.cuD2){S.cuD2=1;if(S.cuD)S.cuD="wy"}// Dec 20: white and yellow candles become the dark-mode default ("make it default in dark mode")
+// Dec 20: Cubes lines 1 px and 50% ("need it at 1 px like light line only and at the 50% opacity by default"): saved Cubes settings move once
+if(!S.gn50){S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},{lw:1,opP:50,opS:50,opT:50,op:50})};(S.inds||[]).filter(x=>x&&x.id==="gann").forEach(fx);if(S.gannP)fx(S.gannP)}
 // watchlists: [{n:name,s:[{sym,name,key,ex}]}], wlc = the selected one
 // the built-in Indices list (main NSE and BSE indices), added once; if it is deleted it stays deleted
 const IDX_WL=[{"sym":"NIFTY 50","name":"Nifty 50","key":"NSE_INDEX|Nifty 50","ex":"I"},{"sym":"NIFTY BANK","name":"Nifty Bank","key":"NSE_INDEX|Nifty Bank","ex":"I"},{"sym":"NIFTY 100","name":"Nifty 100","key":"NSE_INDEX|Nifty 100","ex":"I"},{"sym":"NIFTY NEXT 50","name":"Nifty Next 50","key":"NSE_INDEX|Nifty Next 50","ex":"I"},{"sym":"NIFTY 500","name":"Nifty 500","key":"NSE_INDEX|Nifty 500","ex":"I"},{"sym":"NIFTY IT","name":"Nifty IT","key":"NSE_INDEX|Nifty IT","ex":"I"},{"sym":"NIFTY AUTO","name":"Nifty Auto","key":"NSE_INDEX|Nifty Auto","ex":"I"},{"sym":"NIFTY REALTY","name":"Nifty Realty","key":"NSE_INDEX|Nifty Realty","ex":"I"},{"sym":"BSE SENSEX","name":"BSE SENSEX","key":"BSE_INDEX|SENSEX","ex":"I"},{"sym":"BSE BANKEX","name":"BSE BANKEX","key":"BSE_INDEX|BANKEX","ex":"I"},{"sym":"NIFTY 200","name":"Nifty 200","key":"NSE_INDEX|Nifty 200","ex":"I"},{"sym":"NIFTY FIN SERVICE","name":"Nifty Fin Service","key":"NSE_INDEX|Nifty Fin Service","ex":"I"},{"sym":"NIFTY FMCG","name":"Nifty FMCG","key":"NSE_INDEX|Nifty FMCG","ex":"I"},{"sym":"NIFTY PHARMA","name":"Nifty Pharma","key":"NSE_INDEX|Nifty Pharma","ex":"I"},{"sym":"NIFTY METAL","name":"Nifty Metal","key":"NSE_INDEX|Nifty Metal","ex":"I"},{"sym":"NIFTY ENERGY","name":"Nifty Energy","key":"NSE_INDEX|Nifty Energy","ex":"I"},{"sym":"NIFTY MEDIA","name":"Nifty Media","key":"NSE_INDEX|Nifty Media","ex":"I"},{"sym":"NIFTY PSU BANK","name":"Nifty PSU Bank","key":"NSE_INDEX|Nifty PSU Bank","ex":"I"},{"sym":"NIFTY PVT BANK","name":"Nifty Pvt Bank","key":"NSE_INDEX|Nifty Pvt Bank","ex":"I"},{"sym":"NIFTY HEALTHCARE","name":"NIFTY HEALTHCARE","key":"NSE_INDEX|NIFTY HEALTHCARE","ex":"I"},{"sym":"NIFTY OIL AND GAS","name":"NIFTY OIL AND GAS","key":"NSE_INDEX|NIFTY OIL AND GAS","ex":"I"},{"sym":"NIFTY CONSR DURBL","name":"NIFTY CONSR DURBL","key":"NSE_INDEX|NIFTY CONSR DURBL","ex":"I"},{"sym":"NIFTY INFRA","name":"Nifty Infra","key":"NSE_INDEX|Nifty Infra","ex":"I"},{"sym":"NIFTY COMMODITIES","name":"Nifty Commodities","key":"NSE_INDEX|Nifty Commodities","ex":"I"},{"sym":"NIFTY CPSE","name":"Nifty CPSE","key":"NSE_INDEX|Nifty CPSE","ex":"I"},{"sym":"NIFTY PSE","name":"Nifty PSE","key":"NSE_INDEX|Nifty PSE","ex":"I"},{"sym":"NIFTY MIDCAP 50","name":"Nifty Midcap 50","key":"NSE_INDEX|Nifty Midcap 50","ex":"I"},{"sym":"NIFTY MIDCAP 100","name":"NIFTY MIDCAP 100","key":"NSE_INDEX|NIFTY MIDCAP 100","ex":"I"},{"sym":"NIFTY MIDCAP 150","name":"NIFTY MIDCAP 150","key":"NSE_INDEX|NIFTY MIDCAP 150","ex":"I"},{"sym":"NIFTY SMLCAP 100","name":"NIFTY SMLCAP 100","key":"NSE_INDEX|NIFTY SMLCAP 100","ex":"I"},{"sym":"NIFTY SMLCAP 250","name":"NIFTY SMLCAP 250","key":"NSE_INDEX|NIFTY SMLCAP 250","ex":"I"},{"sym":"NIFTY MIDSML 400","name":"NIFTY MIDSML 400","key":"NSE_INDEX|NIFTY MIDSML 400","ex":"I"},{"sym":"INDIA VIX","name":"India VIX","key":"NSE_INDEX|India VIX","ex":"I"}];
@@ -178,7 +192,10 @@ async function older(t,g){// one more window back; false once Upstox has nothing
 async function loadOlder(){
   if(CH.loading||CH.done||!CH.bars.length||CH.bars.length>=MAX_BARS)return;
   CH.loading=true;const g=CH.gen,t=tf();
-  try{const n=CH.raw.length;await older(t,g);if(g!==CH.gen)return;if(CH.raw.length!==n){CH.bars=built(t);drawAll()}}catch(e){}finally{CH.loading=false}}
+  try{const n=CH.raw.length;let ok=false,err;// Dec 20 (same as Crypto Gann): tried 3 times (1 s, 3 s apart); paging stays open
+    for(let k=0;k<3&&!ok;k++){try{await older(t,g);ok=true}catch(e){err=e;if(k<2)await new Promise(r=>setTimeout(r,1000*3**k));if(g!==CH.gen)return}}
+    if(!ok){toast("Older candles didn't load. Scroll back to try again");throw err}
+    if(g!==CH.gen)return;if(CH.raw.length!==n){CH.bars=built(t);drawAll()}}catch(e){}finally{CH.loading=false}}
 
 /* ---------- stock list & search ---------- */
 const SY={rows:null,p:null};
@@ -313,7 +330,10 @@ function colorsNow(){const cs=getComputedStyle(document.documentElement),v=k=>cs
   return{dark,bg:dark?(v("--card")||"#000"):"#ffffff",text:v("--muted")||"#555",ink:v("--ink")||"#111",grid:"rgba(0,0,0,0)",
     border:dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.15)",cross:dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)",label:dark?"#363a45":"#131722",
     lvl:dark?"rgba(255,255,255,.28)":"rgba(0,0,0,.25)"}}
-function chartTheme(){if(!CH.chart)return;COL=null;const c=colors();
+function candleApply(){if(!CH.main)return;const t=S.type;
+  try{if(t==="bars")CH.main.applyOptions({upColor:UP,downColor:DN});else if(t==="hollow")CH.main.applyOptions({downColor:DN,borderUpColor:UP,borderDownColor:DN,wickUpColor:UP,wickDownColor:DN});
+    else if(t==="candles"||t==="ha"||!t)CH.main.applyOptions({upColor:UP,downColor:DN,wickUpColor:UP,wickDownColor:DN})}catch(e){}}
+function chartTheme(){COL=null;candleCols();if(!CH.chart)return;const c=colors();candleApply();
   CH.chart.applyOptions({layout:{background:{type:"solid",color:c.bg},textColor:c.text,panes:{separatorColor:c.border,separatorHoverColor:c.dark?"rgba(110,149,255,.25)":"rgba(41,98,255,.15)"}},
     grid:{vertLines:{color:c.grid},horzLines:{color:c.grid}},
     rightPriceScale:{borderColor:c.border},timeScale:{borderColor:c.border},
@@ -328,7 +348,7 @@ const axTicks=ps=>{if(!ps.length)return[];let st=Infinity;for(let i=1;i<ps.lengt
 const PX={type:"custom",minMove:.01,formatter:axF,tickmarksFormatter:axTicks};
 // the dot where the crosshair meets a line (RSI, moving averages): tiny but still there (Dec 19: "extremely small but existing")
 const DOT={crosshairMarkerRadius:1.5,crosshairMarkerBorderWidth:0};
-function mainSeries(){
+function mainSeries(){candleCols();
   const L=LightweightCharts,pf=PX;
   if(CH.main){if(CH.gp){try{CH.main.detachPrimitive(CH.gp)}catch(e){}}if(CH.kp&&CH.kpOn){try{CH.kpOn.detachPrimitive(CH.kp)}catch(e){}CH.kpOn=null}if(CH.dp){try{CH.main.detachPrimitive(CH.dp)}catch(e){}}CH.chart.removeSeries(CH.main);CH.main=null}
   const t=S.type;let s;
@@ -342,7 +362,7 @@ function mainData(){const b=CH.bars;
   if(S.type==="line"||S.type==="area")return b.map(x=>({time:x.time,value:x.close}));
   if(S.type==="ha")return heikin(b);
   return b.map(x=>({time:x.time,open:x.open,high:x.high,low:x.low,close:x.close}))}
-function volData(b){return b.map(x=>({time:x.time,value:x.volume,color:x.close>=x.open?"rgba(0,135,90,.5)":"rgba(211,47,47,.5)"}))}
+function volData(b){return b.map(x=>({time:x.time,value:x.volume,color:hexA(x.close>=x.open?UP:DN,.5)}))}
 function scaleOpts(){const L=LightweightCharts;return{mode:S.log?L.PriceScaleMode.Logarithmic:L.PriceScaleMode.Normal,invertScale:!!S.inv}}
 
 /* ---------- indicators ---------- */
@@ -350,6 +370,13 @@ const DEF=id=>(window.IND||[]).find(d=>d.id===id);
 let uid=Math.max(0,...S.inds.map(x=>x.u||0))+1;
 function instP(inst){const d=DEF(inst.id),p={};(d?.params||[]).forEach(x=>p[x.k]=inst.p&&inst.p[x.k]!=null?inst.p[x.k]:x.v);return p}
 function instC(inst,i){const d=DEF(inst.id);return(inst.c&&inst.c[i])||(d?.colors||[])[i]||BLUE}
+/* Dec 20 (same as Crypto Gann): dark mode draws indicator lines from a bright set, yellow, white, light orange and so on, in line order
+   ("Use bright colour like yellow white light orange for rsi and other indicator line in the dark mode"). Lines whose colours mean up and
+   down (volume, Supertrend, Ichimoku) only turn light. Saved colours don't change. */
+const DPAL=["#ffd600","#ffffff","#ffab40","#80d8ff","#ff80ab","#b9f6ca","#ea80fc","#ffe57f"],DKEEP=new Set(["vol","st","ichi","gann","lvl"]);
+function dBright(inst,i,c){const v=rgbOf(c);if(!v)return c;if(DKEEP.has(inst.id))return cx(c);const h=DPAL[i%DPAL.length],n=parseInt(h.slice(1),16),a=Math.max(.7,v[3]);
+  return a>=1?h:`rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
+const instCD=(inst,i)=>{const c=instC(inst,i);return colors().dark?dBright(inst,i,c):cx(c)};// the colour as drawn: black turns light in dark mode, white turns dark in light mode
 function instW(inst,ci,def){return(inst.w&&inst.w[ci])||def||(DEF(inst.id)||{}).lw||1.5}// lw: the indicator's default thickness (EMA, SMA: 1)
 function instName(inst,full){const d=DEF(inst.id);if(!d)return inst.id;if(full)return d.name;
   if(d.multi){const p=instP(inst),on=[];for(let i=1;i<=d.multi;i++)if(p["o"+i])on.push(p["l"+i]);return d.short+(on.length?" "+on.join(" "):"")+(p.src&&p.src!=="close"?" "+p.src:"")}
@@ -384,7 +411,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
     if(B)compute(inst,B);const r=inst._r,pi=d.group==="pane"?++pane:0;inst._pane=pi;
     let m=0;if(pi&&r)for(const pl of r.plots)for(const v of pl.d)if(v!=null&&isFinite(v)&&Math.abs(v)>m)m=Math.abs(v);
     const pf=pi?fmtFor(m):PX,ser=[];
-    (r?r.plots:[]).forEach((pl,k)=>{const col=instC(inst,pl.ci??k),base={priceFormat:pf,priceLineVisible:false,lastValueVisible:!!pi,title:"",crosshairMarkerVisible:pl.t!=="dots",...DOT};
+    (r?r.plots:[]).forEach((pl,k)=>{const col=instCD(inst,pl.ci??k),base={priceFormat:pf,priceLineVisible:false,lastValueVisible:!!pi,title:"",crosshairMarkerVisible:pl.t!=="dots",...DOT};
       if(d.range&&k===0){const g=d.view||d.range;base.autoscaleInfoProvider=()=>({priceRange:{minValue:g[0],maxValue:g[1]}})}// RSI opens zoomed to 20-80 (d.view); drag its price column to see more
       let s;
       if(pl.t==="hist")s=CH.chart.addSeries(L.HistogramSeries,{...base,color:col},pi);
@@ -392,7 +419,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       else s=CH.chart.addSeries(L.LineSeries,{...base,color:col,lineWidth:instW(inst,pl.ci??k,pl.w),lineStyle:pl.ls||0},pi);
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
-    if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
+    if(ser.length&&d.band){const bp=new BandPrim(d.band,cx(instC(inst,0)));ser[0].attachPrimitive(bp)}
     if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:!inst.sc,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!S.inv,scaleMargins:d.view?{top:0,bottom:0}:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     inst._s=ser}
   CH.indS=S.inds.flatMap(x=>x._s||[]);CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
@@ -467,7 +494,17 @@ function calcLevelsSafe(P){if(typeof calcLevels==="function")return calcLevels(P
   r["Primary cube −1"]=cb(e);r["Primary cube +1"]=cb(e+1);
   [[f,"Secondary",10],[g,"Tertiary",100]].forEach(([n,nm,d])=>{[-3,-2,-1].forEach(k=>r[`${nm} cube −${-k}`]=cb(n+k+1)/d);[1,2,3].forEach(k=>r[`${nm} cube +${k}`]=cb(n+k)/d)});
   r["Square −1"]=Math.floor(h)**2;r["Square +1"]=(Math.floor(h)+1)**2;return r}
-const gOp=(p,ci)=>{const v=[p.opP,p.opS,p.opT][ci]??p.op;return Math.max(.05,Math.min(1,(+v||25)/100))};// primary 40%, secondary 30%, tertiary 20% by default
+const gOp=(p,ci)=>{const v=[p.opP,p.opS,p.opT][ci]??p.op;return Math.max(.05,Math.min(1,(+v||50)/100))};// 50% by default (Dec 20)
+/* Dec 20 (same as Crypto Gann): in dark mode the Cubes and Squares lines are drawn in a light version of their own colour, at the set
+   opacity, so they show on black. Saved colours stay as set. */
+const GLC=new Map();
+function gLite(c){if(GLC.has(c))return GLC.get(c);const v=rgbOf(c);if(!v){GLC.set(c,c);return c}
+  let[r,g,b]=v.map((x,i)=>i<3?x/255:x),mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn,h=0,sa=0;
+  if(d){sa=d/(1-Math.abs(2*l-1));h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}
+  l=Math.max(l,.76);sa=Math.min(sa,.9);const C=(1-Math.abs(2*l-1))*sa,X=C*(1-Math.abs((h/60)%2-1)),m=l-C/2;
+  const q=h<60?[C,X,0]:h<120?[X,C,0]:h<180?[0,C,X]:h<240?[0,X,C]:h<300?[X,0,C]:[C,0,X];
+  const o="#"+q.map(x=>Math.round((x+m)*255).toString(16).padStart(2,"0")).join("");GLC.set(c,o);return o}
+const gCol=c=>colors().dark?gLite(c):c;
 function rgbOf(c){c=String(c||"").trim();let m=/^#([0-9a-f]{3,8})$/i.exec(c);
   if(m){let h=m[1];if(h.length===3||h.length===4)h=h.split("").map(x=>x+x).join("");if(h.length!==6&&h.length!==8)return null;
     const n=k=>parseInt(h.slice(k,k+2),16);return[n(0),n(2),n(4),h.length===8?n(6)/255:1]}
@@ -506,7 +543,9 @@ function lvlCol(c){c=String(c||"");let m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(
 class KeyPrim{
   constructor(){const self=this;this.lv=[];this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
   attached(x){this.series=x.series;this.req=x.requestUpdate}detached(){this.series=null;this.req=null}
-  updateAllViews(){this.lv=this.inst?lvlLevels(this.inst):[]}
+  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,b.length&&b[b.length-1].close,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
+    // worked out again only when the levels' data, the latest price or the settings change, not on every frame of a drag (Dec 20)
+    if(!this.k||k.some((v,i)=>v!==this.k[i])){this.k=k;this.lv=lvlLevels(this.inst)}}
   paneViews(){return[this.pv]}
   draw(target){const s=this.series,inst=this.inst;if(!s||!inst||!this.lv.length)return;const p=instP(inst),dk=colors().dark;
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
@@ -527,18 +566,25 @@ class GannPrim{
   detached(){this.series=null;this.req=null}
   range(){const s=this.series;if(!s||!CH.chart)return[null,null];const h=CH.chart.paneSize(0).height,a=s.coordinateToPrice(0),b=s.coordinateToPrice(h);
     if(a==null||b==null)return[null,null];return[Math.max(1e-9,Math.min(a,b)),Math.max(a,b)]}
-  updateAllViews(){if(!this.inst)return;const[lo,hi]=this.range();this.lv=gannLevels(this.inst,lo,hi);
-  }
+  // the chart calls this on every frame of a drag: the levels are worked out again only when the latest price, the settings or
+  // (for cubes across the whole chart) the visible prices change (Dec 20, same as Crypto Gann)
+  updateAllViews(){if(!this.inst)return;const p=instP(this.inst),b=CH.bars,last=b.length?b[b.length-1].close:0;
+    let lo=null,hi=null;if(p.whole)[lo,hi]=this.range();
+    const k=[last,JSON.stringify(p),JSON.stringify(this.inst.c||0),p.whole?lo+"|"+hi:""].join("§");
+    if(k!==this.k){this.k=k;this.lv=gannLevels(this.inst,lo,hi)}}
   paneViews(){return[this.pv]}
   priceAxisViews(){return[]}// its labels go in the shared stacked column (stackLabels)
   draw(target){const s=this.series,inst=this.inst;if(!s||!inst)return;const p=instP(inst);
     // thin solid lines for every level: one screen pixel, drawn on the device pixel grid so they stay crisp
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
       const w=Math.max(1,Math.round(vr*(p.lw||1)));x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";x.setLineDash([]);
-      for(const l of this.lv){const y=s.priceToCoordinate(l.p);if(y==null)continue;const Y=Math.round(y*vr);if(Y<-2||Y>m.height+2)continue;
-        const col=instC(inst,l.ci),op=gOp(p,l.ci);
+      const labs=[];for(const l of this.lv){const y=s.priceToCoordinate(l.p);if(y==null)continue;const Y=Math.round(y*vr);if(Y<-2||Y>m.height+2)continue;
+        const col=gCol(instC(inst,l.ci)),op=gOp(p,l.ci);
         x.globalAlpha=op;x.fillStyle=col;x.fillRect(0,Y-Math.floor(w/2),m.width,w);
-        if(p.lab){x.globalAlpha=Math.min(1,op*1.8);x.fillText(l.lab,Math.round(7*hr),Y-Math.round(2*vr))}}
+        if(p.lab)labs.push([Y,l.lab,Math.min(1,op*1.8),col])}
+      // names at the left edge step down below the one above, so close levels don't print on top of each other (Dec 20)
+      labs.sort((a,b)=>a[0]-b[0]);let lastY=-1e9;const lh=Math.round(11*vr);
+      for(const[Y,t,a,c]of labs){const ty=Math.max(Y-Math.round(2*vr),lastY+lh);lastY=ty;x.globalAlpha=a;x.fillStyle=c;x.fillText(t,Math.round(7*hr),ty)}
       x.globalAlpha=1})}
 }
 
@@ -590,7 +636,9 @@ function stopLive(){clearInterval(CH.poll);CH.poll=null}
 function startLive(){stopLive();const g=CH.gen;
   const run=async()=>{if(g!==CH.gen||document.hidden)return;if(!marketOpen()){setLive(false);return}const t=tf();
     try{const b=await upToday(t);if(g!==CH.gen||!b.length)return;
-      if(intra(t.u)||t.u==="days")b.slice(-2).forEach(x=>feed(x,t));
+      // Dec 20 (same idea as Crypto Gann's refill): every candle newer than the chart's last one goes in, so candles that closed
+      // while a check failed or the network dropped aren't skipped (before, only the last two were added)
+      if(intra(t.u)||t.u==="days"){const L=CH.raw[CH.raw.length-1],o=L?L.ot:-Infinity;b.filter(x=>x.ot>=o).forEach(x=>feed(x,t))}
       else{CH.raw=withToday(CH.raw,b,t);feed(CH.raw[CH.raw.length-1],t)}
       setLive(true);dayFrom(b[b.length-1],intra(t.u))}catch(e){setLive(false)}};
   if(marketOpen())setLive(true);CH.poll=setInterval(run,10000)}
@@ -619,7 +667,7 @@ function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
   if(inst.id==="gann"){const p=instP(inst);const dots=GT.map(([k,n],ci)=>p[k]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
-  const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instC(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;if(/^#[0-9a-f]{8}$/i.test(col))col=col.slice(0,7);return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
+  const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instCD(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;if(/^#[0-9a-f]{8}$/i.test(col))col=col.slice(0,7);return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
   return`<div class="lg-r${inst.hide?" off":""}" data-u="${inst.u}"><span class="nm">${esc(instName(inst))}</span>${inst.hide?"":vs}${gear}</div>`}
 // the live close rolls its changed digits (Animate UI's sliding number); hovering an older candle shows it plain
 function cRoll(el,b,i,p){const t=fp(b.close),live=i===CH.bars.length-1&&!(p&&p.time!=null),k=S.sym.key+"|"+S.tf;
@@ -1021,12 +1069,17 @@ function toolbar(){
   // EMA and MACD quick buttons beside Invert (Dec 15): each hides or shows every instance of its indicator, keeping its settings; adds one if there is none
   [["cg-ema","ema","EMA"],["cg-macd","macd","MACD"],["cg-lvl","lvl","Key levels"]].forEach(([bid,id,nm])=>{const eb=q("#"+bid);if(!eb)return;
     const E=()=>S.inds.filter(z=>z.id===id),on=E().some(z=>!z.hide);eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);
-    eb.onclick=()=>{const es=E();if(!es.length){addInd(id);toast(nm+" on");return}const v=!es.some(z=>!z.hide);es.forEach(z=>{z.hide=!v});changed(id);toast(`${nm} ${v?"on":"off"}`)}});
+    eb.onclick=()=>{const es=E();if(!es.length){addInd(id);return}const v=!es.some(z=>!z.hide);es.forEach(z=>{z.hide=!v});changed(id)}});
   q("#cg-more").onclick=openMore;{const b=q("#cg-alerts");if(b)b.onclick=()=>{if(window.igAlerts)igAlerts.open()}}
   syncAuto()}
 // switching Log or Invert refits the price column (a stretched column can't carry over into log)
 // one Invert flips the price and every indicator panel (RSI, MACD…) together; Log is for the price only
-function setScale(k){S[k]=!S[k];save();CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});
+// Dec 20 (same as Crypto Gann): Invert keeps the price column as it was (Auto stays off if you had set the range yourself: "inverting
+// the candle automatically puts the chart on the auto mode ... I don't want it"), with Log on too; Log still turns Auto on
+function setScale(k){S[k]=!S[k];save();const ps=CH.chart.priceScale("right",0),o=scaleOpts();let keep=null;
+  if(k==="inv"&&!ps.options().autoScale)try{keep=ps.getVisibleRange()}catch(e){}
+  if(k!=="inv")o.autoScale=true;ps.applyOptions(o);
+  if(keep){const L=x=>Math.log10(Math.abs(x)+1e-4)+4;try{ps.setVisibleRange(S.log?{from:L(keep.from),to:L(keep.to)}:keep)}catch(e){}}
   if(k==="inv")S.inds.forEach(x=>{if(x._pane&&x._s)try{CH.chart.priceScale("right",x._pane).applyOptions({invertScale:!!S.inv})}catch(e){}});syncAuto();legend()}
 // Dec 20 (same as Crypto Gann): ••• › Theme › Dark puts the whole site on the black Noir theme (the chart, its panels and sheets go dark);
 // Light goes back to the light theme used before. The site's own theme picker (header) still has every theme.
@@ -1037,6 +1090,7 @@ function setDark(on){const cur=document.documentElement.getAttribute("data-theme
 function openMore(){const dk=colors().dark;
   const body=h2el(`<div class="cg-more">
 <div class="mo-g">Theme</div><div class="mo-row"><button class="mo-c${dk?"":" on"}" data-a="light">Light</button><button class="mo-c${dk?" on":""}" data-a="dark">Dark</button></div>
+<div class="mo-g mo-csg">Candle colours (${dk?"dark":"light"} mode)</div><div class="mo-row mo-cs"></div>
 <div class="mo-g">Chart type</div><div class="mo-row mo-ty">${TYPES.map(([k,n])=>`<button class="mo-c${k===S.type?" on":""}" data-ty="${k}">${n}</button>`).join("")}</div>
 <div class="mo-g">Price column</div><div class="mo-row"><button class="mo-c" data-a="auto" id="cg-auto">Auto</button><button class="mo-c${S.log?" on":""}" data-a="log">Log</button><button class="mo-c${S.inv?" on":""}" data-a="inv">Invert</button></div>
 <div class="mo-g">Gann</div><div class="mo-list"><button data-a="cubes">Cubes and Squares settings</button></div>
@@ -1045,13 +1099,16 @@ function openMore(){const dk=colors().dark;
 <div class="mo-g">Account</div><div class="mo-list"><button data-a="nostr">${window.igSync?esc(igSync.label()):"Nostr sign-in"}</button></div>
 <div class="mo-g">View</div><div class="mo-list"><button data-a="reset">Reset chart</button></div></div>`);
   sheet("Chart",body);syncAuto();
+  const csRow=()=>{const d=colors().dark,g=body.querySelector(".mo-csg"),r=body.querySelector(".mo-cs");if(!r)return;g.textContent=`Candle colours (${d?"dark":"light"} mode)`;
+    r.innerHTML=(d?DSETS:CSETS).map(([k,n,u,w])=>`<button class="mo-c${k===candleSet()[0]?" on":""}" data-cs="${k}"><span class="cs-sw"><i style="background:${u}"></i><i style="background:${w}"></i></span>${n}</button>`).join("")};csRow();
   const star=()=>{const b=body.querySelector('[data-a="star"]'),on=inWl(S.sym.key);b.textContent=on?`★ Remove ${S.sym.sym} from ${wl().n}`:`☆ Add ${S.sym.sym} to ${wl().n}`};star();
-  body.onclick=e=>{const t=e.target.closest("[data-ty]");
+  body.onclick=e=>{const t=e.target.closest("[data-ty]"),cs=e.target.closest("[data-cs]");
+    if(cs){if(colors().dark)S.cuD=cs.dataset.cs;else S.cuL=cs.dataset.cs;save();chartTheme();legend();csRow();return}
     if(t){const v=snapView();S.type=t.dataset.ty;save();mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true));
       body.querySelectorAll("[data-ty]").forEach(x=>x.classList.toggle("on",x===t));return}
     const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
     if(a==="log"||a==="inv"){setScale(a);b.classList.toggle("on",!!S[a])}
-    else if(a==="dark"||a==="light"){setDark(a==="dark");const d=colors().dark;body.querySelector('[data-a="light"]').classList.toggle("on",!d);body.querySelector('[data-a="dark"]').classList.toggle("on",d)}
+    else if(a==="dark"||a==="light"){setDark(a==="dark");const d=colors().dark;body.querySelector('[data-a="light"]').classList.toggle("on",!d);body.querySelector('[data-a="dark"]').classList.toggle("on",d);csRow()}
     else if(a==="auto")autoAll();
     else if(a==="cubes"){const x=addInd("gann");if(x)openSettings(x.u)}
     else if(a==="find")openSearch();
@@ -1212,7 +1269,7 @@ class DrawPrim{
     const fg=colors().ink,bg=colors().bg;
     target.useMediaCoordinateSpace(({context:x,mediaSize:m})=>{x.lineCap="round";x.font="600 11px -apple-system,BlinkMacSystemFont,Roboto,sans-serif";
       for(const d of items){if(!d._pre&&!dVis(d))continue;const P=d.pts.map(p=>[xOf(p),yOf(p)]);if(P.some(q=>q[0]==null||q[1]==null))continue;
-        const c=d.c==="#111111"?fg:d.c,w=d.w||2,sel=D.sel===d.id;x.strokeStyle=c;x.fillStyle=c;x.lineWidth=w;x.setLineDash(d._pre?[5,4]:LSD[d.ls||0]);x.globalAlpha=d.o??1;const[a,b]=P;
+        const c=d.c==="#111111"?fg:cx(d.c),w=d.w||2,sel=D.sel===d.id;x.strokeStyle=c;x.fillStyle=c;x.lineWidth=w;x.setLineDash(d._pre?[5,4]:LSD[d.ls||0]);x.globalAlpha=d.o??1;const[a,b]=P;
         x.beginPath();
         if(d.type==="hline"){x.moveTo(0,a[1]);x.lineTo(m.width,a[1]);x.stroke();x.globalAlpha=1;if(d._pre)tag(x,fp(d.pts[0].p),m.width-6,a[1]-4,c,"right")}
         else if(d.type==="vline"){x.moveTo(a[0],0);x.lineTo(a[0],m.height);x.stroke()}
@@ -1264,7 +1321,7 @@ function lblH(){return Math.round(11*1.5)+1}
 function stackLabels(){const out=[],m=CH.main;if(!m||!CH.chart||!CH.bars.length)return out;const H=CH.chart.paneSize(0).height,c=colors();
   const add=(p,t,bg,fg)=>{const y=m.priceToCoordinate(p);if(y==null||!isFinite(y)||y<0||y>H)return;out.push({y,y0:y,t,bg,fg})};
   const g=CH.gp&&CH.gpOn&&CH.gp.inst;
-  if(g){const p=instP(g);if(p.lab&&!p.whole)for(const l of CH.gp.lv||[])add(l.p,axF(l.p),solid(instC(g,l.ci),Math.min(1,Math.max(.4,gOp(p,l.ci)*1.8))),c.ink)}
+  if(g){const p=instP(g);if(p.lab&&!p.whole)for(const l of CH.gp.lv||[])add(l.p,axF(l.p),solid(gCol(instC(g,l.ci)),.3),c.ink)}// cube price tags at 30% (Dec 20: "i will only prefer cube price label of it is 30% opaque")
   if(!D.hide){const ss=dSelForTags();for(const d of D.list)if(d!==ss&&d.type==="hline"&&d.pts&&d.pts[0]){const bg=d.c==="#111111"?c.ink:d.c;add(d.pts[0].p,axF(d.pts[0].p),bg,lum(bg)>.6?"#131722":"#fff")}}
   if(!out.length)return out;
   out.sort((a,b)=>a.y-b.y);const h=lblH(),half=h/2;
@@ -1535,7 +1592,7 @@ function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolv
 function create(){
   const L=LightweightCharts,el=q("#cg-chart");
   CH.chart=L.createChart(el,{autoSize:true,
-    layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:11,attributionLogo:true,panes:{enableResize:false}},
+    layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:11,attributionLogo:false,panes:{enableResize:false}},
     crosshair:{mode:L.CrosshairMode.Normal},
     rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
     timeScale:{timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:7},
@@ -1572,7 +1629,7 @@ function create(){
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView
   q("#cg-sc").onclick=e=>{const b=e.target.closest("[data-sc]");if(!b)return;const k=b.dataset.sc;
     if(k==="auto"){autoAll()}// no message (user, Dec 16)
-    else{setScale(k);toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
+    else{setScale(k)}};// no "on"/"off" note (Dec 20: "don't want a label of notification saying invert on, or log on or macd on")
   q("#cg-undo").onclick=()=>dHist(-1);q("#cg-redo").onclick=()=>dHist(1);
   symHead();loadSyms().catch(()=>{});ixLists();
   toolbar();initDraw()}

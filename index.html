@@ -16,9 +16,9 @@
 <link rel="preconnect" href="https://api.upstox.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <script>/* the chart opens first: start its library downloading now, alongside the page */
-["vendor/lightweight-charts.standalone.production.js?v=2","indicators.js?v=7"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
+["vendor/lightweight-charts.standalone.production.js?v=2","indicators.js?v=8"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 <div class="wrap">
@@ -122,7 +122,7 @@
       <details><summary>How astro history works</summary><ul class="plain"><li>Events since 2005 from Swiss Ephemeris, Lahiri sidereal for sign changes: eclipses, new and full moons, stations, ingress of Mars, Jupiter, Saturn, Rahu and the outer planets, and aspects between the slow planets.</li><li>A hit = the stock made a turning point (highest or lowest within ±10 days) within 2 trading days of the event.</li><li>Base = how often any random day is that close to a turning point for the same stock. Only categories with 5+ past events are shown. A rate well above base, over many events, is what matters.</li></ul></details>
     </div>
   </section>
-  <div class="foot">Not investment advice. Levels are mechanical Gann calculations. Chart: TradingView Lightweight Charts™.</div>
+  <div class="foot">Not investment advice. Levels are mechanical Gann calculations. Chart: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a> Lightweight Charts™.</div>
 </div>
 
 <nav><div class="in">
@@ -432,7 +432,7 @@ let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n
 Promise.all([load(),loadLive()]).then(loadNightly);setInterval(()=>{if(!document.hidden)loadLive()},3*60*1000);setInterval(()=>{if(!document.hidden)load()},5*60*1000);
 </script>
 <script src="motion.js?v=2"></script>
-<script src="chart.js?v=62"></script>
+<script src="chart.js?v=63"></script>
 <script src="vendor/nostr-tools.js?v=1"></script>
 <script src="nostr-sync.js?v=5"></script>
 <script src="alerts.js?v=3"></script>

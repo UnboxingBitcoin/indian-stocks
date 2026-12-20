@@ -8,7 +8,7 @@ const NT=window.NT,IG=window.IG;if(!NT||!IG)return;
 const KIND=30078,APP_TAG="india-gann",DPRE="ig1:",SET_D=DPRE+"set",DD=DPRE+"d:";
 const DEFAULT_RELAYS=["wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://nostr.mom"];
 // what follows you between devices (the open stock and the recent list stay on each device)
-const FIELDS=["wls","wlc","inds","gannP","fav","cust","type","tf","tfW","tfLo","tfHi","log","inv","dMag","dHide","legMin","idxWl","ixAdd","ntfy","tfBar","dKeep","d45","dLast"];
+const FIELDS=["wls","wlc","inds","gannP","fav","cust","type","tf","tfW","tfLo","tfHi","log","inv","dMag","dHide","legMin","idxWl","ixAdd","ntfy","tfBar","dKeep","d45","dLast","cuL","cuD"];
 const NEWF=["tfBar","dKeep","d45","dLast"];// added Dec 20, same as Crypto Gann (the floating drawing bar's spot, dsPos, stays on each device: screens differ)
 const ns={mode:null,pk:null,sk:null,ck:null,relays:DEFAULT_RELAYS.slice(),remember:true,lastSync:null,status:"",showKey:false,fresh:false};
 const relayState={},lastTs={},evCache={},dirty=new Set();
