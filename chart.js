@@ -7,11 +7,11 @@
 // zoom (pinch and wheel) and price column drag 40% faster than the library's own (user, Dec 13); read by two small patches
 // in the vendored library (time zoom Kd and price-axis drag d_), the same as on Crypto Gann
 self.__lwcZoom=2.1;self.__lwcScale=1.4;
-const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=1";
+const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=7";
 const UPX="https://api.upstox.com/v3/historical-candle/";
 const SYMS="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/syms.json";
 const MEMB="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/members.json";// each index's stocks, built daily with the stock list
-const UP="#26a69a",DN="#ef5350",BLUE="#2962ff";
+const UP="#00875a",DN="#d32f2f",BLUE="#2962ff";// Dec 20 (same as Crypto Gann): deeper green and red ("I want the red and green color very dark"; were #26a69a and #ef5350)
 const IST=19800000,SESS=555;// IST is UTC+5:30; the session opens at 9:15 (555 minutes after midnight)
 const DEF_SYM={sym:"NIFTY 50",name:"Nifty 50",key:"NSE_INDEX|Nifty 50",ex:"I"};
 // u, n: the Upstox unit and interval fetched; g: how those bars group into this timeframe (when Upstox has no such interval)
@@ -342,7 +342,7 @@ function mainData(){const b=CH.bars;
   if(S.type==="line"||S.type==="area")return b.map(x=>({time:x.time,value:x.close}));
   if(S.type==="ha")return heikin(b);
   return b.map(x=>({time:x.time,open:x.open,high:x.high,low:x.low,close:x.close}))}
-function volData(b){return b.map(x=>({time:x.time,value:x.volume,color:x.close>=x.open?"rgba(38,166,154,.45)":"rgba(239,83,80,.45)"}))}
+function volData(b){return b.map(x=>({time:x.time,value:x.volume,color:x.close>=x.open?"rgba(0,135,90,.5)":"rgba(211,47,47,.5)"}))}
 function scaleOpts(){const L=LightweightCharts;return{mode:S.log?L.PriceScaleMode.Logarithmic:L.PriceScaleMode.Normal,invertScale:!!S.inv}}
 
 /* ---------- indicators ---------- */
@@ -365,7 +365,7 @@ function fmtFor(m){// series price format for a lower panel, by the size of its 
   const d=m>=1?2:m>=.01?4:6;return{type:"custom",minMove:10**-d,formatter:v=>nf(d,"en-US").format(v)}}
 function compute(inst,B){const d=DEF(inst.id);inst._r=null;if(!d||!d.calc)return;try{inst._r=d.calc(B,instP(inst))}catch(e){console.warn("indicator",inst.id,e)}}
 function plotData(pl,from=0){const o=[];for(let i=from;i<pl.d.length;i++){const v=pl.d[i],t=tAt(i);
-  if(v==null||!isFinite(v))o.push({time:t});else if(pl.t==="hist")o.push({time:t,value:v,color:pl.cs&&pl.cs[i]||"#26a69a"});else o.push({time:t,value:v})}return o}
+  if(v==null||!isFinite(v))o.push({time:t});else if(pl.t==="hist")o.push({time:t,value:v,color:pl.cs&&pl.cs[i]||UP});else o.push({time:t,value:v})}return o}
 function clearInds(){
   // every series the last build made (CH.indS) plus any still listed, so an indicator taken out of the list leaves the chart too
   new Set([...(CH.indS||[]),...S.inds.flatMap(x=>x._s||[])]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});CH.indS=[];
@@ -1028,8 +1028,15 @@ function toolbar(){
 // one Invert flips the price and every indicator panel (RSI, MACD…) together; Log is for the price only
 function setScale(k){S[k]=!S[k];save();CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});
   if(k==="inv")S.inds.forEach(x=>{if(x._pane&&x._s)try{CH.chart.priceScale("right",x._pane).applyOptions({invertScale:!!S.inv})}catch(e){}});syncAuto();legend()}
-function openMore(){
+// Dec 20 (same as Crypto Gann): ••• › Theme › Dark puts the whole site on the black Noir theme (the chart, its panels and sheets go dark);
+// Light goes back to the light theme used before. The site's own theme picker (header) still has every theme.
+function setDark(on){const cur=document.documentElement.getAttribute("data-theme")||"pista",isD=["night","noir"].includes(cur);if(on===isD)return;
+  try{if(on)localStorage.setItem("ig-theme-light",cur)}catch(e){}
+  let back="pista";try{back=localStorage.getItem("ig-theme-light")||"pista"}catch(e){}
+  if(window.applyTheme)applyTheme(on?"noir":back);COL=null;chartTheme();redraw()}
+function openMore(){const dk=colors().dark;
   const body=h2el(`<div class="cg-more">
+<div class="mo-g">Theme</div><div class="mo-row"><button class="mo-c${dk?"":" on"}" data-a="light">Light</button><button class="mo-c${dk?" on":""}" data-a="dark">Dark</button></div>
 <div class="mo-g">Chart type</div><div class="mo-row mo-ty">${TYPES.map(([k,n])=>`<button class="mo-c${k===S.type?" on":""}" data-ty="${k}">${n}</button>`).join("")}</div>
 <div class="mo-g">Price column</div><div class="mo-row"><button class="mo-c" data-a="auto" id="cg-auto">Auto</button><button class="mo-c${S.log?" on":""}" data-a="log">Log</button><button class="mo-c${S.inv?" on":""}" data-a="inv">Invert</button></div>
 <div class="mo-g">Gann</div><div class="mo-list"><button data-a="cubes">Cubes and Squares settings</button></div>
@@ -1044,6 +1051,7 @@ function openMore(){
       body.querySelectorAll("[data-ty]").forEach(x=>x.classList.toggle("on",x===t));return}
     const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
     if(a==="log"||a==="inv"){setScale(a);b.classList.toggle("on",!!S[a])}
+    else if(a==="dark"||a==="light"){setDark(a==="dark");const d=colors().dark;body.querySelector('[data-a="light"]').classList.toggle("on",!d);body.querySelector('[data-a="dark"]').classList.toggle("on",d)}
     else if(a==="auto")autoAll();
     else if(a==="cubes"){const x=addInd("gann");if(x)openSettings(x.u)}
     else if(a==="find")openSearch();
@@ -1166,7 +1174,11 @@ function tToL(at){// absolute time -> fractional bar index on the current chart
 function lToT(l){const b=CH.bars,n=b.length,s=tf().sec;let t;
   if(l<=0)t=b[0].time+l*s;else if(l>=n-1)t=ftAt(l-n+1);else{const i=Math.floor(l);t=b[i].time+(l-i)*(b[i+1].time-b[i].time)}
   return Math.round(t-shift())}
-const xOf=pt=>{const l=tToL(pt.t);return l==null?null:CH.chart.timeScale().logicalToCoordinate(l)};
+// bar number -> x on screen. The chart's own conversion takes whole bar numbers only: a point between two bars (a 1h drawing seen on
+// 2h, 3h or 4h falls inside a bar) came back as 0, the left edge, so the drawing vanished there (Dec 20, same fix as Crypto Gann). Between bars, go part way.
+function lx(l){const ts=CH.chart.timeScale(),i=Math.floor(l),f=l-i,a=ts.logicalToCoordinate(i);if(a==null)return null;if(!f)return a;
+  const b=ts.logicalToCoordinate(i+1);return b==null?a+f*ts.options().barSpacing:a+f*(b-a)}
+const xOf=pt=>{const l=tToL(pt.t);return l==null?null:lx(l)};
 const yOf=pt=>CH.main.priceToCoordinate(pt.p);
 // snap: the magnet pulls to the nearest candle's open, high, low or close within 16 px (placing a point). snap "weak": within 6 px only,
 // for dragging a point of a drawing, so the point follows the finger instead of sticking and jumping (Dec 20 bug, same fix as Crypto Gann)
