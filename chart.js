@@ -309,7 +309,12 @@ function chartTheme(){if(!CH.chart)return;const c=colors();
     crosshair:{vertLine:{color:c.cross,labelBackgroundColor:c.label},horzLine:{color:c.cross,labelBackgroundColor:c.label}}});
   if(CH.chart&&CH.main)buildInds()}
 window.chartTheme=chartTheme;
-const PX={type:"custom",minMove:.01,formatter:v=>fp(v)};
+/* the price column (Dec 20, same as Crypto Gann: "the price column is too wide. Make it 15% smaller"): no thousands commas there, one decimal from 10,000 up
+   (like TradingView), and round numbers on the scale itself; the legend and the sheets keep the full price */
+const axF=v=>{if(v==null||isNaN(v))return"";return Math.abs(v)>=1e4?v.toFixed(1):v.toFixed(2)};
+const axTicks=ps=>{if(!ps.length)return[];let st=Infinity;for(let i=1;i<ps.length;i++)st=Math.min(st,Math.abs(ps[i]-ps[i-1]));
+  return ps.map(v=>Math.abs(v)>=1000?v.toFixed(st>=1||!isFinite(st)?0:st>=.1?1:2):axF(v))};
+const PX={type:"custom",minMove:.01,formatter:axF,tickmarksFormatter:axTicks};
 // the dot where the crosshair meets a line (RSI, moving averages): tiny but still there (Dec 19: "extremely small but existing")
 const DOT={crosshairMarkerRadius:1.5,crosshairMarkerBorderWidth:0};
 function mainSeries(){
@@ -636,7 +641,7 @@ function legend(p){
 function grips(){const plot=q(".cg-plot");if(!plot)return;const want=[];
   if(CH.chart&&CH.panes&&!D.tool&&!D.pend&&!q("#cg-card").classList.contains("drawing")){const ps=CH.chart.panes(),m=paneInsts(),top0=plot.getBoundingClientRect().top,w=CH.chart.paneSize(0).width;
     for(let i=1;i<ps.length;i++){if(!m[i])continue;const pe=ps[i].getHTMLElement&&ps[i].getHTMLElement();if(!pe)continue;
-      want.push({i,u:m[i].u,y:Math.round(pe.getBoundingClientRect().top-top0),x:Math.round(w/2)})}}
+      want.push({i,u:m[i].u,y:Math.round(pe.getBoundingClientRect().top-top0),x:Math.round(plot.clientWidth/2)})}}
   const old=[...plot.querySelectorAll(".cg-grip")];
   while(old.length>want.length)old.pop().remove();
   want.forEach((g,k)=>{let d=old[k];if(!d){d=document.createElement("div");d.className="cg-grip";d.setAttribute("role","separator");
@@ -1155,7 +1160,7 @@ class DrawPrim{
   // the price column: the stacked labels (Gann levels, horizontal lines), then the selected drawing's prices tagged in blue (Dec 20)
   priceAxisViews(){if(this.dirty||!this.av){this.dirty=false;this.av=stackLabels().map(o=>({coordinate:()=>o.y,text:()=>o.t,textColor:()=>o.fg,backColor:()=>o.bg,visible:()=>true,tickVisible:()=>false}))}
     const s=dSelForTags();if(!s||s.type==="vline")return this.av;const hc=colors().dark?"#6e95ff":"#2962ff";
-    return this.av.concat(s.pts.slice(0,s.type==="hline"?1:2).map(p=>({coordinate:()=>yOf(p)??-100,text:()=>fp(p.p),textColor:()=>"#fff",backColor:()=>hc,visible:()=>yOf(p)!=null,tickVisible:()=>false})))}
+    return this.av.concat(s.pts.slice(0,s.type==="hline"?1:2).map(p=>({coordinate:()=>yOf(p)??-100,text:()=>axF(p.p),textColor:()=>"#fff",backColor:()=>hc,visible:()=>yOf(p)!=null,tickVisible:()=>false})))}
   timeAxisViews(){const s=dSelForTags();if(!s||s.type==="hline"||s.type==="text")return[];const hc=colors().dark?"#6e95ff":"#2962ff";
     return s.pts.slice(0,s.type==="vline"?1:2).map(p=>({coordinate:()=>xOf(p)??-100,text:()=>fmtDT(p.t),textColor:()=>"#fff",backColor:()=>hc,visible:()=>xOf(p)!=null,tickVisible:()=>false}))}
   draw(target){if(!CH.main||!CH.bars.length)return;const items=D.hide?[]:D.list.slice();
@@ -1211,12 +1216,12 @@ const redraw=()=>CH.dp&&CH.dp.req&&CH.dp.req();
 function solid(c,a){const n=rgbOf(c),k=rgbOf(colors().bg)||[255,255,255,1];if(!n)return c;a*=n[3];const mix=(x,y)=>Math.round(x*a+y*(1-a));
   return`rgb(${mix(n[0],k[0])},${mix(n[1],k[1])},${mix(n[2],k[2])})`}
 function lum(c){const n=rgbOf(c);if(!n)return .5;return(.299*n[0]+.587*n[1]+.114*n[2])/255}
-function lblH(){return Math.round(12*1.5)+1}
+function lblH(){return Math.round(11*1.5)+1}
 function stackLabels(){const out=[],m=CH.main;if(!m||!CH.chart||!CH.bars.length)return out;const H=CH.chart.paneSize(0).height,c=colors();
   const add=(p,t,bg,fg)=>{const y=m.priceToCoordinate(p);if(y==null||!isFinite(y)||y<0||y>H)return;out.push({y,y0:y,t,bg,fg})};
   const g=CH.gp&&CH.gpOn&&CH.gp.inst;
-  if(g){const p=instP(g);if(p.lab&&!p.whole)for(const l of CH.gp.lv||[])add(l.p,fp(l.p),solid(instC(g,l.ci),Math.min(1,Math.max(.4,gOp(p,l.ci)*1.8))),c.ink)}
-  if(!D.hide){const ss=dSelForTags();for(const d of D.list)if(d!==ss&&d.type==="hline"&&d.pts&&d.pts[0]){const bg=d.c==="#111111"?c.ink:d.c;add(d.pts[0].p,fp(d.pts[0].p),bg,lum(bg)>.6?"#131722":"#fff")}}
+  if(g){const p=instP(g);if(p.lab&&!p.whole)for(const l of CH.gp.lv||[])add(l.p,axF(l.p),solid(instC(g,l.ci),Math.min(1,Math.max(.4,gOp(p,l.ci)*1.8))),c.ink)}
+  if(!D.hide){const ss=dSelForTags();for(const d of D.list)if(d!==ss&&d.type==="hline"&&d.pts&&d.pts[0]){const bg=d.c==="#111111"?c.ink:d.c;add(d.pts[0].p,axF(d.pts[0].p),bg,lum(bg)>.6?"#131722":"#fff")}}
   if(!out.length)return out;
   out.sort((a,b)=>a.y-b.y);const h=lblH(),half=h/2;
   let fy=null;try{const lv=m.dataByIndex(1e9,-1);const v=lv&&(lv.close??lv.value);if(v!=null)fy=m.priceToCoordinate(v)}catch(e){}
@@ -1486,13 +1491,13 @@ function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolv
 function create(){
   const L=LightweightCharts,el=q("#cg-chart");
   CH.chart=L.createChart(el,{autoSize:true,
-    layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:12,attributionLogo:true,panes:{enableResize:false}},
+    layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:11,attributionLogo:true,panes:{enableResize:false}},
     crosshair:{mode:L.CrosshairMode.Normal},
     rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
     timeScale:{timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:7},
     handleScroll:{vertTouchDrag:q("#cg-card").classList.contains("full")},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
-  CH.fut=CH.chart.addSeries(L.LineSeries,{color:"rgba(0,0,0,0)",lineVisible:false,pointMarkersVisible:false,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false});// holds only empty future bars, so the time axis shows dates to the right
+  CH.fut=CH.chart.addSeries(L.LineSeries,{color:"rgba(0,0,0,0)",lineVisible:false,pointMarkersVisible:false,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,priceFormat:PX});// holds only empty future bars, so the time axis shows dates to the right
   mainSeries();chartTheme();
   CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);legend(p);if(window.igAlerts)igAlerts.cross(p)});
   CH.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;
