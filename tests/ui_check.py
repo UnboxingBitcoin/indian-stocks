@@ -128,6 +128,9 @@ async def main():
             ok(rg == [15, 85], f"RSI opens at 15-85 (got {rg})")
             # Dec 21: drawings on RSI and other lower panels: each panel has its own drawing layer
             ok(await pg.evaluate("CH.dps&&[...CH.dps.keys()].length>=2"), "RSI's panel has a drawing layer of its own")
+            # Dec 21 ("it just draws a little bit, and then stops"): while drawing or with a drawing selected, the browser leaves the chart's touches alone
+            ta = await pg.evaluate("(()=>{const c=document.querySelector('#cg-chart'),a=getComputedStyle(c).touchAction;c.classList.add('dsel');const b=getComputedStyle(c).touchAction;c.classList.remove('dsel');return a+','+b})()")
+            ok(ta == "auto,none", f"chart keeps touches from the browser only while drawing (got {ta})")
             # Dec 21: a bottom-row button shows or hides every drawing; the magnet shows there only while drawing, and is on when the tools open
             ok(await pg.evaluate("document.querySelector('#cg-mag').hidden"), "magnet button hidden while not drawing")
             await pg.click("#cg-dv"); await pg.wait_for_timeout(200)
