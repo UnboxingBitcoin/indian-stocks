@@ -1027,7 +1027,7 @@ function syncAuto(){if(!CH.chart)return;
 function buzz(){try{if(navigator.vibrate&&navigator.vibrate(8))return;if(!IOS)return;
   const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");l.appendChild(i);
   l.setAttribute("aria-hidden","true");l.style.cssText="position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0";document.body.appendChild(l);l.click();l.remove()}catch(e){}}
-// a soft tick on each wheel step, at 0.5% volume (the user asked for 20%, then a quarter of that, then a tenth of that). Web Audio only starts after a tap, so the first touch wakes it.
+// a soft tick on each wheel step (the user asked for 20%, then a quarter of that, then a tenth of that; Dec 21: 60% quieter again, gain .075 to .03). Web Audio only starts after a tap, so the first touch wakes it.
 // "ambient" lets the tick mix with any music playing, and the phone's silent switch still mutes it.
 const AU={c:null,b:null};
 function tickInit(){try{if(!AU.c){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}AU.c=new C()}
@@ -1036,7 +1036,7 @@ function tickInit(){try{if(!AU.c){const C=window.AudioContext||window.webkitAudi
 function tick(){const c=AU.c;if(!c||c.state!=="running")return;try{
   if(!AU.b){const n=Math.ceil(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
     for(let i=0;i<n;i++){const x=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*x)*.7+(Math.random()*2-1)*.3)*Math.exp(-x*320)}AU.b=b}
-  const s=c.createBufferSource(),g=c.createGain();g.gain.value=.075;s.buffer=AU.b;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
+  const s=c.createBufferSource(),g=c.createGain();g.gain.value=.03;s.buffer=AU.b;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
 let OV=null;// the wheel whose big rolling list is over the chart
 // TradingView-style card (Dec 15, as on Crypto Gann): full names, left aligned, the one in use bold, the others fading with distance. Used by every wheel and by the watchlist swipe.
 function cardDraw(W){const v=q("#cg-whov");if(!(OV===W&&v&&v.classList.contains("on")))return;const L=W.list,mod=n=>L.length?((n%L.length)+L.length)%L.length:0,R=22,f=R/W.row,lab=W.o.big||W.o.lab;
