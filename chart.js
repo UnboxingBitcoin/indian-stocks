@@ -233,6 +233,12 @@ const inWl=k=>wl().s.some(x=>x.key===k);
 function wlToggle(x,on){const L=wl().s,i=L.findIndex(z=>z.key===x.key);if(on==null)on=i<0;
   if(on&&i<0)L.push({sym:x.sym,name:x.name,key:x.key,ex:x.ex});else if(!on&&i>=0)L.splice(i,1);save();stockBar();return on}
 function symRow(x){const on=inWl(x.key);return`<div class="sy-r" data-key="${esc(x.key)}"><button class="sy-go"><span class="sy-s">${esc(x.sym)}</span><span class="sy-n">${esc(x.name)}</span><span class="sy-x">${exLab(x)}</span></button><button class="sy-add${on?" on":""}" aria-label="${on?"Remove from":"Add to"} ${esc(wl().n)}" title="${on?"Remove from":"Add to"} ${esc(wl().n)}">${on?"★":"☆"}</button></div>`}
+/* the on-screen keyboard (Dec 21: "keyboard is not popping up, i need to touch on the search bar"). iPhones open the keyboard only when
+   the box gets focus during the tap itself, not a moment later, so focus it at once; the click that ends the same tap gets a second try */
+function kbNow(inp){if(!inp)return;try{inp.focus({preventScroll:true})}catch(e){inp.focus()}
+  const again=()=>{if(inp.isConnected&&document.activeElement!==inp)inp.focus()};
+  ["touchend","click"].forEach(ev=>document.addEventListener(ev,again,{capture:true,once:true}));
+  setTimeout(()=>["touchend","click"].forEach(ev=>document.removeEventListener(ev,again,{capture:true})),700)}
 function openSearch(pre,adding){
   // the Search button is in the bottom bar; on phones the sheet opens from the top so the keyboard never covers the box. ☆ on a row adds it to the selected watchlist
   const body=h2el(`<div class="cg-pick sy"><div class="sy-f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="pk-q" type="search" placeholder="Search any NSE or BSE stock or index" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search"></div><div class="sy-l"></div></div>`);
@@ -249,7 +255,7 @@ function openSearch(pre,adding){
       b.setAttribute("aria-label",`${on?"Remove from":"Add to"} ${wl().n}`);toast(on?`Added ${x.sym} to ${wl().n}`:`Removed ${x.sym} from ${wl().n}`);return}
     closeSheet();setSym(x)};
   inp.onkeydown=e=>{if(e.key==="Enter"){const r=search(inp.value);if(!r.length)return;if(adding){wlToggle(r[0],true);toast(`Added ${r[0].sym} to ${wl().n}`);inp.value="";draw()}else{closeSheet();setSym(r[0])}}};
-  setTimeout(()=>inp.focus(),60)}
+  kbNow(inp)}
 /* ---------- watchlists ---------- */
 function stockBar(){const st=q("#cg-star"),on=inWl(S.sym.key);
   if(st){st.classList.toggle("on",on);st.textContent=on?"★":"☆";st.setAttribute("aria-label",`${on?"Remove":"Add"} ${S.sym.sym} ${on?"from":"to"} ${wl().n}`);st.title=st.getAttribute("aria-label")}
@@ -786,7 +792,27 @@ function sheet(title,body,wide){const re=!!q(".cg-sheet");closeSheet(true);const
   // close on a tap outside only when the finger also went down outside: a sheet that moves under the finger (keyboard opening) must not close
   w.onclick=e=>{if((e.target===w&&downOut)||e.target.closest(".cg-x"))closeSheet()};
   document.body.appendChild(w);document.body.classList.add("cg-sheet-on");
-  if(w.querySelector(".pk-q")&&matchMedia("(max-width:699px)").matches)w.classList.add("top");vvFit();return w}
+  if(w.querySelector(".pk-q")&&matchMedia("(max-width:699px)").matches)w.classList.add("top");vvFit();shSwipe(w);return w}
+/* swipe a sheet away (Dec 21: "swipe down or swipe feature whatever is best ... to close that card"): a sheet at the bottom of the screen
+   goes down, one hung from the top (search, or a sheet lifted for the keyboard) goes up. The swipe starts on the title bar, or anywhere
+   in the sheet once its list is scrolled to that end; sliders, the colour grid and the timeframe wheel keep their own drags */
+function shSwipe(w){const sh=w.firstElementChild;let g=null;
+  const dirOf=()=>w.classList.contains("top")||w.classList.contains("kb")?-1:1;
+  sh.addEventListener("touchstart",e=>{if(e.touches.length!==1){g=null;return}const t=e.target;
+    if(t.closest&&t.closest('input[type=range],textarea,.dp-pop,.tfw,[data-noswipe]')){g=null;return}
+    const b=t.closest&&t.closest(".cg-sh-b"),p=e.touches[0];g={x:p.clientX,y:p.clientY,t:performance.now(),dir:dirOf(),head:!b,b,on:false,off:false,dy:0}},{passive:true});
+  sh.addEventListener("touchmove",e=>{if(!g||g.off)return;const p=e.touches[0],dx=p.clientX-g.x,raw=p.clientY-g.y,dy=raw*g.dir;
+    if(!g.on){if(Math.abs(raw)<8&&Math.abs(dx)<8)return;
+      const atEnd=!g.b||(g.dir>0?g.b.scrollTop<=0:g.b.scrollTop+g.b.clientHeight>=g.b.scrollHeight-1);
+      if(dy>0&&Math.abs(raw)>Math.abs(dx)&&(g.head||atEnd)){g.on=true;g.y=p.clientY;sh.style.transition="none";sh.style.animation="none"}else{g.off=true;return}}
+    g.dy=Math.max(0,(p.clientY-g.y)*g.dir);if(e.cancelable)e.preventDefault();
+    sh.style.transform=`translateY(${g.dir*g.dy}px)`;w.style.backgroundColor=`rgba(0,0,0,${(.35*Math.max(0,1-g.dy/(sh.offsetHeight||400))).toFixed(3)})`},{passive:false});
+  const end=()=>{if(!g)return;const G=g;g=null;if(!G.on)return;const v=G.dy/Math.max(1,performance.now()-G.t);
+    if(G.dy>90||(v>.45&&G.dy>30)){sh.style.transition="transform .2s ease-in";sh.style.transform=`translateY(${G.dir*110}%)`;
+      w.style.transition="background-color .2s";w.style.backgroundColor="rgba(0,0,0,0)";w.style.pointerEvents="none";
+      setTimeout(()=>{if(q(".cg-sheet")===w)closeSheet(true);else w.remove()},200)}
+    else{sh.style.transition="transform .2s cubic-bezier(.22,.9,.3,1)";sh.style.transform="";w.style.backgroundColor=""}};
+  sh.addEventListener("touchend",end);sh.addEventListener("touchcancel",end)}
 // keep sheets inside the part of the screen the on-screen keyboard leaves free
 function vvFit(){const w=q(".cg-sheet"),v=window.visualViewport;if(!w)return;
   if(!v){w.style.removeProperty("--vvh");w.style.removeProperty("--vvt");return}
@@ -1050,7 +1076,7 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
     const end=e=>{if(y0==null)return;w.classList.remove("drag");clearTimeout(w._pf);
       if(mode==="h"){mode=0;y0=null;W.off=0;W.draw();WLC.off=0;cardShow(WLC,0);if(WLC.i!==WLC.i0)o.side.set(WLC.i);return}
       if(!moved){if(!W.list.length){y0=null;if(o.empty)o.empty();return}
-        const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1);else if(o.tap)setTimeout(o.tap,0)}
+        const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1);else if(o.tap){y0=null;W.off=0;W.draw();W.show(0);commit();o.tap();return}}// in the same tap, so the keyboard can open (Dec 21)
       y0=null;W.off=0;W.draw();W.show(0);if(moved&&W.list[W.i]!==o.cur())buzz(1);commit()};
     w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
     w.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)<2)return;const now=Date.now();if(now-(w._wt||0)<120)return;w._wt=now;
