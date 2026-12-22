@@ -101,9 +101,13 @@ function mkTf(k){const m=/^(\d{1,3})([mhdwM])$/.exec(k||"");if(!m)return null;co
   if(u==="w")return{k,l:lab,sec,u:"weeks",n:1,g:n>1?{wk:n}:undefined,c:1};
   return{k,l:lab,sec,u:"months",n:1,g:n>1?{mo:n}:undefined,c:1}}
 const unitOf=t=>t.k.replace(/\d+/,"");
-function allTfs(){const a=TFS.slice();S.cust.forEach(k=>{if(!a.some(t=>t.k===k)){const t=mkTf(k);if(t)a.push(t)}});
+// Dec 22 ("the chart's movement is not smooth"): every drawing point and level asks for the timeframe on every frame of a pan, so the
+// sorted list is kept until the custom intervals change, and the current timeframe until it changes
+const TFC={k:null,a:null,t:null,f:null};
+function allTfs(){const ck=S.cust.join(",");if(TFC.k===ck&&TFC.a)return TFC.a;TFC.k=ck;TFC.t=null;return TFC.a=allTfs0()}
+function allTfs0(){const a=TFS.slice();S.cust.forEach(k=>{if(!a.some(t=>t.k===k)){const t=mkTf(k);if(t)a.push(t)}});
   const o="mhdwM";return a.sort((x,y)=>o.indexOf(unitOf(x))-o.indexOf(unitOf(y))||x.sec-y.sec)}
-const tf=()=>allTfs().find(t=>t.k===S.tf)||TFS.find(t=>t.k==="1d");
+const tf=()=>{const a=allTfs();if(TFC.t&&TFC.f===S.tf)return TFC.t;TFC.f=S.tf;return TFC.t=a.find(t=>t.k===S.tf)||TFS.find(t=>t.k==="1d")};
 const tzOff=()=>-new Date().getTimezoneOffset()*60;
 // Intraday bars are shown in local time (like TradingView); daily and longer bars sit on their dates.
 const toT=(ms,t)=>Math.floor(ms/1000)+(t.sec<86400?tzOff():0);
@@ -1750,8 +1754,13 @@ function create(){
   // the legend follows the crosshair once per frame: a finger scrolling the chart moves the crosshair many times a frame, and
   // rebuilding the legend each time made dragging slow on phones (Dec 20, same as Crypto Gann)
   let cmP=null,cmF=0;
-  CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);cmP=p;if(!cmF)cmF=requestAnimationFrame(()=>{cmF=0;const p=cmP;legend(p);if(window.igAlerts)igAlerts.cross(p)})});
-  CH.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;
+  // the legend is built again only when the candle it shows changes: a pan with no crosshair keeps showing the latest candle
+  let lgK="";CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);cmP=p;if(!cmF)cmF=requestAnimationFrame(()=>{cmF=0;const p=cmP,b=CH.bars[CH.bars.length-1];
+    const k=(p&&p.time!=null?p.time:"L")+"|"+CH.bars.length+"|"+(b&&b.close)+"|"+S.tf+"|"+S.inds.length;
+    // while the chart is being moved, the legend waits until it stops (rebuilding it on every frame cost more than drawing the chart)
+    if(performance.now()-(CH.panAt||0)<160){clearTimeout(CH.lgT);CH.lgT=setTimeout(()=>{lgK="";legend(cmP)},180)}
+    else if(k!==lgK){lgK=k;legend(p)}if(window.igAlerts)igAlerts.cross(p)})});
+  CH.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;CH.panAt=performance.now();
     q("#cg-latest").classList.toggle("on",r.to<CH.bars.length-3);
     if(r.from<60)loadOlder()});
   // after a drag on the price column (or a panel divider) the Auto button and panel legends follow
