@@ -847,7 +847,7 @@ function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x
   // take its lines off the chart first: the rebuild only clears indicators that are still in the list
   if(CH.chart)(x._s||[]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});x._s=null;x._pane=null;S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
 function sheet(title,body,wide){const re=!!q(".cg-sheet");closeSheet(true);const w=document.createElement("div");w.className="cg-sheet"+(re?" re":"");
-  w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
+  w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><i class="cg-grab" aria-hidden="true"></i><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
   w.querySelector(".cg-sh-b").append(...[body].flat());let downOut=false;w.addEventListener("pointerdown",e=>{downOut=e.target===w});
   // close on a tap outside only when the finger also went down outside: a sheet that moves under the finger (keyboard opening) must not close
   w.onclick=e=>{if((e.target===w&&downOut)||e.target.closest(".cg-x"))closeSheet()};
@@ -1220,8 +1220,8 @@ function setDark(on){const cur=document.documentElement.getAttribute("data-theme
     CN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v4M7 15v6M17 3v3M17 13v8"/><rect x="5" y="7" width="4" height="8" rx=".6"/><rect x="15" y="6" width="4" height="7" rx=".6" fill="currentColor"/></svg>';
   const ln=()=>S.type==="line"||S.type==="area",ic=()=>{b.title=ln()?"Candles":"Line chart";b.setAttribute("aria-label",b.title);b.innerHTML=ln()?CN:LN};
   b.onclick=()=>{if(ln())setType(S.typeBar&&S.typeBar!=="line"&&S.typeBar!=="area"?S.typeBar:"candles");else{S.typeBar=S.type;setType("line")}ic()};pl.appendChild(b);ic();CH.ctyIc=ic;
-  // both buttons centred in the price column, whatever its width; the Nostr sync chip just left of the column
-  const fit=()=>{let w=0;try{w=CH.chart?CH.chart.priceScale("right",0).width():0}catch(e){}if(!w)return;const r=Math.max(2,Math.round((w-26)/2))+"px",t=q("#cg-thm"),c=document.querySelector("#cg-card .ns-chip");
+  // both buttons centred in the price column, 32 px with 10 px between (Dec 22: "make them little bit bigger with little bit more spacing"), whatever its width; the Nostr sync chip just left of the column
+  const fit=()=>{let w=0;try{w=CH.chart?CH.chart.priceScale("right",0).width():0}catch(e){}if(!w)return;const r=Math.max(2,Math.round((w-32)/2))+"px",t=q("#cg-thm"),c=document.querySelector("#cg-card .ns-chip");
     if(t&&t.style.right!==r)t.style.right=r;if(b.style.right!==r)b.style.right=r;if(c){const cr=(w+6)+"px";if(c.style.right!==cr)c.style.right=cr}};
   setInterval(fit,700);setTimeout(fit,300)})();
 function setType(k){if(k===S.type)return;const v=snapView();S.type=k;save();if(CH.ctyIc)CH.ctyIc();if(!CH.chart)return;mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))}
