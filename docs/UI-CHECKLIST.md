@@ -168,3 +168,4 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 - 22 Dec 2026: light/dark button moved into the price column (top), candle/line button under it; Nostr sync chip just left of the price column; double-tap hides/restores only lower-panel indicators (RSI, MACD), drawings, Cubes and Key levels stay.
 - 22 Dec 2026: light/dark and candle/line buttons 32 px with 10 px between them; Sync chip lined up with the top button. India Gann: menus get the grip bar and the light blue selected-choice style, same as Crypto Gann.
 - 22 Dec 2026: dark mode: black text on the white accent (selected watchlist, indicator and alert counts, sign-in button); RSI button smaller, Cubes button bigger (phones over 370 px), Indicators icon bigger.
+- 23 Dec 2026: drawings button (left of Cubes) as big as Cubes (38 px, phones over 370 px); Indicators icon back to its old size.
