@@ -33,7 +33,6 @@
 
   <!-- Indices -->
   <section class="view on" id="v-indices">
-    <div class="section gift" id="gift"><div class="gift-h"><h2>GIFT Nifty</h2><span class="sub">Nifty futures traded in GIFT City</span></div><div class="gift-w" id="gift-w"></div></div>
     <div id="idx-home"></div>
     <div id="idx-detail" style="display:none"></div>
   </section>
@@ -423,17 +422,6 @@ function applyTheme(t){
   $("#tc").setAttribute("content",t==="noir"?"#000000":t==="mono"?"#ffffff":getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
   $("#themes").innerHTML=THEMES.map(([k,n,c])=>`<button class="theme-btn ${k===t?"on":""}" data-t="${k}"><i style="background:${c}"></i>${n}</button>`).join("");
   $("#themes").querySelectorAll(".theme-btn").forEach(b=>b.onclick=()=>applyTheme(b.dataset.t));
-  giftBox(t==="night"||t==="noir"?"dark":"light");
-}
-/* GIFT Nifty: TradingView's free single quote box (Upstox has no NSE IX data) */
-let giftTheme="";
-function giftBox(mode){
-  const w=document.getElementById("gift-w");if(!w||mode===giftTheme)return;giftTheme=mode;
-  w.innerHTML='<div class="tradingview-widget-container"><div class="gift-ph">Loading GIFT Nifty quote…</div><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/symbols/NSEIX-NIFTY1!/" rel="noopener nofollow" target="_blank">GIFT Nifty by TradingView</a></div></div>';
-  const sc=document.createElement("script");sc.async=true;
-  sc.src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js";
-  sc.textContent=JSON.stringify({symbol:"NSEIX:NIFTY1!",width:"100%",isTransparent:true,colorTheme:mode,locale:"en"});
-  w.firstChild.appendChild(sc);
 }
 let cur;try{cur=localStorage.getItem("igs-theme")}catch(e){}
 applyTheme(cur||"pista");

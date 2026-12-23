@@ -904,13 +904,3 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
    little bit bigger") */
 #cg-sc #cg-rsi{min-width:0;padding-left:6px;padding-right:6px;font-size:11px}
 @media (min-width:371px){#cg-sc :is(#cg-gann,#cg-dv){width:38px;min-width:38px;flex:none}#cg-sc :is(#cg-gann,#cg-dv) svg{width:19px;height:19px}}/* Dec 23: the drawings button too ("the button on the left of the cube button"); the Indicators icon back to its old size *//* small phones keep the old size, so RSI still fits */
-
-/* GIFT Nifty quote box */
-.gift{padding:12px 14px 6px;margin-top:14px}
-.gift-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.gift-h h2{margin:0}
-.gift-w{min-height:126px}
-.gift-ph{font-size:13px;opacity:.6;padding:14px 0}
-.gift-w:has(iframe) .gift-ph{display:none}
-.gift-w .tradingview-widget-copyright{font-size:11px;opacity:.6;text-align:right;margin-top:2px}
-.gift-w .tradingview-widget-copyright a{color:inherit}
