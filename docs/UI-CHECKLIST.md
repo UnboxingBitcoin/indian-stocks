@@ -170,4 +170,4 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 - 22 Dec 2026: dark mode: black text on the white accent (selected watchlist, indicator and alert counts, sign-in button); RSI button smaller, Cubes button bigger (phones over 370 px), Indicators icon bigger.
 - 23 Dec 2026: drawings button (left of Cubes) as big as Cubes (38 px, phones over 370 px); Indicators icon back to its old size.
 - 23 Dec 2026: a second candle/line button at the top right of the first indicator panel (RSI, MACD), just left of its number column; same switch as the main one, hidden when no panel is open.
-- [ ] Indices tab: GIFT Nifty box at the top shows TradingView's live NSEIX:NIFTY1! quote; dark themes (Night, Noir) use its dark look; "Loading GIFT Nifty quote…" shows until it loads.
+- 23 Dec 2026: Indices tab: GIFT Nifty box at the top with TradingView's live quote (NSEIX:NIFTY1!), dark look on Night and Noir; shows "Loading GIFT Nifty quote…" until it loads.
