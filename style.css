@@ -908,3 +908,7 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
 /* GIFT Nifty button: opens TradingView's live GIFT Nifty page (its free quote box can't show NSE IX symbols) */
 .gift-btn{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 0;padding:12px 14px;font-size:15px;text-decoration:none}
 .gift-btn .sub{font-size:12px;font-weight:500}
+
+/* Dec 23 (speed): each legend gets its own small layer, so a price change repaints only the legend text and not a screen-sized
+   layer it was merged into */
+.cg-legend{will-change:transform;contain:layout style}
