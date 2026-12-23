@@ -7,7 +7,11 @@
 // zoom (pinch and wheel) and price column drag 40% faster than the library's own (user, Dec 13); read by two small patches
 // in the vendored library (time zoom Kd and price-axis drag d_), the same as on Crypto Gann
 self.__lwcZoom=2.1;self.__lwcScale=1.4;
-const LIB="vendor/lightweight-charts.standalone.production.js?v=3",INDJS="indicators.js?v=12";
+// Dec 23 (speed): on very sharp phone screens (3 device pixels per point) the chart drew 9 pixels for each one; painting them was most
+// of the work while panning. The chart's canvases now draw at 2 pixels per point at most (still sharp; 44% of the pixels at 3x)
+self.__lwcDprF=r=>{const d=r||window.devicePixelRatio||1;return d>2.05?2/d:1};
+const PRE=n=>{const l=document.querySelector(`link[rel=preload][href^="${n}"]`);return l&&l.getAttribute("href")};// Dec 23: the address the page preloads, so the file is downloaded once
+const LIB=PRE("vendor/lightweight-charts")||"vendor/lightweight-charts.standalone.production.js?v=4",INDJS=PRE("indicators.js")||"indicators.js?v=24";
 const UPX="https://api.upstox.com/v3/historical-candle/";
 const SYMS="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/syms.json";
 const MEMB="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/chart/members.json";// each index's stocks, built daily with the stock list
@@ -769,6 +773,21 @@ function cRoll(el,b,i,p){const t=fp(b.close),live=i===CH.bars.length-1&&!(p&&p.t
   if(R.k!==k){Object.assign(R,{k,t,c:b.close,h:esc(t),at:0});return R.h}
   if(t===R.t)return Date.now()-R.at<450?R.h:esc(t);// keep a roll on screen until it has finished
   R.h=cgMotion.roll(R.t,t,b.close>=R.c);R.t=t;R.c=b.close;R.at=Date.now();return R.h}
+// Dec 23 (speed): the legend and price texts change on every price tick. Rebuilding them with innerHTML made the phone restyle the
+// whole legend each time (about a quarter of the work per tick in tests). morph() keeps the existing elements and changes only the
+// text and attributes that differ; a part whose shape changed (a new indicator row, the rolling digits) is swapped on its own
+const TPL=document.createElement("template");
+function morph(el,h){if(el._h===h)return;el._h=h;TPL.innerHTML=h;mSync(el,TPL.content)}
+function mSync(a,b){const A=a.childNodes,B=b.childNodes;
+  if(A.length!==B.length){a.replaceChildren(...[...B].map(x=>x.cloneNode(true)));return}
+  for(let i=0;i<A.length;i++){const x=A[i],y=B[i];
+    if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName){a.replaceChild(y.cloneNode(true),x);continue}
+    if(x.nodeType===3){if(x.data!==y.data)x.data=y.data;continue}
+    if(x.nodeType!==1)continue;
+    const ya=y.attributes,xa=x.attributes;
+    for(let k=xa.length-1;k>=0;k--){const n=xa[k].name;if(!y.hasAttribute(n))x.removeAttribute(n)}
+    for(let k=0;k<ya.length;k++){const t=ya[k];if(x.getAttribute(t.name)!==t.value)x.setAttribute(t.name,t.value)}
+    mSync(x,y)}}
 function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
@@ -779,7 +798,7 @@ function legend(p){
   const nI=S.inds.filter(x=>DEF(x.id)).length;
   if(nI&&S.legMin)h+=`<button class="lg-tg min" data-lgt aria-label="Show ${nI} indicator${nI>1?"s":""}" aria-expanded="false">${CHEV_D}<span>${nI}</span></button>`;
   else if(nI)h+=`<div class="lg-inds">${S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"}).map(x=>indRow(x,i)).join("")}</div><button class="lg-tg" data-lgt aria-label="Hide indicators" aria-expanded="true">${CHEV_U}</button>`;
-  if(el._h!==h){el._h=h;el.innerHTML=h}// unchanged text is left alone (live prices redraw this many times)
+  morph(el,h)// unchanged text is left alone (live prices redraw this many times)
   // one small legend at the top of each lower panel
   const plot=q(".cg-plot"),out=[];
   if(CH.chart&&CH.panes&&!S.legMin){const ps=CH.chart.panes(),tops=paneTops();
@@ -788,7 +807,7 @@ function legend(p){
         :`<div class="plg-w">${indRow(inst,i)}<button class="lg-tg" data-plf="${inst.u}" aria-label="Fold ${esc(instName(inst,true))}" aria-expanded="true">${CHEV_U}</button></div>`])}}
   const old=[...plot.querySelectorAll(".cg-plg")];
   if(old.length!==out.length){old.forEach(x=>x.remove());out.forEach(([t,c,x])=>{const d=document.createElement("div");d.className=c;d.style.top=t+"px";d.innerHTML=x;d._h=x;plot.appendChild(d)})}
-  else out.forEach(([t,c,x],k)=>{const d=old[k];if(d.className!==c)d.className=c;if(d.style.top!==t+"px")d.style.top=t+"px";if(d._h!==x){d._h=x;d.innerHTML=x}});
+  else out.forEach(([t,c,x],k)=>{const d=old[k];if(d.className!==c)d.className=c;if(d.style.top!==t+"px")d.style.top=t+"px";morph(d,x)});
   grips()}
 // Dec 20: the line above each lower panel no longer drags (a swipe meant for the chart kept resizing RSI). A small grip in the middle
 // of that line is the only way to change a panel's height: drag it up for a taller panel, down for a shorter one.
@@ -824,7 +843,7 @@ function pxNow(){if(!CH.bars.length)return null;const b=CH.bars[CH.bars.length-1
   const ab=D&&D.prev?D.close-D.prev:null,p=D?D.close:b.close;
   return{p,cls:"cg-px "+(c==null?"":c>=0?"u":"d"),html:`<span class="p">${fp(p)}</span>${c!=null?`<span class="c" title="${when}"><span class="ca">${ab>=0?"+":"−"}${fp(Math.abs(ab))} (</span>${c>=0?"+":"−"}${Math.abs(c*100).toFixed(2)}%<span class="ca">)</span></span>`:""}`}}
 function header(){const x=pxNow();if(!x)return;
-  document.querySelectorAll(".cg-px").forEach(el=>{if(el.className!==x.cls)el.className=x.cls;if(el._h!==x.html){el._h=x.html;el.innerHTML=x.html}});
+  document.querySelectorAll(".cg-px").forEach(el=>{if(el.className!==x.cls)el.className=x.cls;morph(el,x.html)});
   const ti=CH.on?`${fp(x.p)} ${S.sym.sym} · India Gann`:"India Gann";if(document.title!==ti)document.title=ti}
 const CHEV_U=`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   CHEV_D=`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -1240,7 +1259,7 @@ function setDark(on){const cur=document.documentElement.getAttribute("data-theme
   const fit=()=>{let w=0;try{w=CH.chart?CH.chart.priceScale("right",0).width():0}catch(e){}if(!w)return;const r=Math.max(2,Math.round((w-32)/2))+"px",t=q("#cg-thm"),c=document.querySelector("#cg-card .ns-chip");
     if(t&&t.style.right!==r)t.style.right=r;if(b.style.right!==r)b.style.right=r;if(c){const cr=(w+6)+"px";if(c.style.right!==cr)c.style.right=cr}
     let P=[];try{P=CH.chart.panes()}catch(e){}const e2=P.length>1&&P[1].getHTMLElement&&P[1].getHTMLElement(),er=e2&&e2.getBoundingClientRect();
-    if(er&&er.height>=46){const top=Math.round(er.top-pl.getBoundingClientRect().top+7)+"px",rr=(w+7)+"px";if(b2.style.top!==top)b2.style.top=top;if(b2.style.right!==rr)b2.style.right=rr;b2.hidden=false}else b2.hidden=true};
+    if(er&&er.height>=46){const top=Math.round(er.top-pl.getBoundingClientRect().top+7)+"px",rr=(w+7)+"px";if(b2.style.top!==top)b2.style.top=top;if(b2.style.right!==rr)b2.style.right=rr;if(b2.hidden)b2.hidden=false}else if(!b2.hidden)b2.hidden=true};
   setInterval(fit,400);setTimeout(fit,300)})();
 function setType(k){if(k===S.type)return;const v=snapView();S.type=k;save();if(CH.ctyIc)CH.ctyIc();if(!CH.chart)return;mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))}
 function openMore(){const dk=colors().dark;
