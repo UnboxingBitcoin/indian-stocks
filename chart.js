@@ -498,17 +498,23 @@ function tickInds(isNew){tickNew=tickNew||isNew;if(tickT)return;
     if(!CH.hover)legend()},700)}
 
 /* ---------- Gann Cubes & Squares (drawn straight onto the price pane) ---------- */
-const GT=[["P","Primary cube"],["S","Secondary cube"],["T","Tertiary cube"],["SQ","Square"],["S9","Sq9"],["S12","Sq12"]];
-const GSTY=[{w:2,d:[]},{w:1.5,d:[]},{w:1.2,d:[6,4]},{w:1.2,d:[2,3]},{w:1,d:[8,3,2,3]},{w:1,d:[8,3,2,3]}];
+/* Dec 23 (India only: "i want fourth cube, as an option, not on by default. But open on Nifty 50 chart by default, 4th cube color yellow"):
+   the fourth cube is the next finer step after tertiary (n³/1000). It comes last in the list (ci 6), so saved colours of the squares keep
+   their places; the settings show it after Tertiary. Off by default, always on for Nifty 50 unless that switch is turned off. */
+const GT=[["P","Primary cube"],["S","Secondary cube"],["T","Tertiary cube"],["SQ","Square"],["S9","Sq9"],["S12","Sq12"],["Q4","Fourth cube"]];
+const GORD=[0,1,2,6,3,4,5];
+const GSTY=[{w:2,d:[]},{w:1.5,d:[]},{w:1.2,d:[6,4]},{w:1.2,d:[2,3]},{w:1,d:[8,3,2,3]},{w:1,d:[8,3,2,3]},{w:1,d:[]}];
+const N50="NSE_INDEX|Nifty 50";
+const gOn=(p,k)=>k==="Q4"?!!(p.Q4||(p.Q4N&&S.sym&&S.sym.key===N50)):!!p[k];
 function gannLevels(inst,lo,hi){
   const p=instP(inst),out=[],b=CH.bars;if(!b.length)return out;const last=b[b.length-1].close;
-  const r=calcLevelsSafe(last),short={Primary:"P",Secondary:"S",Tertiary:"T"};
+  const r=calcLevelsSafe(last),short={Primary:"P",Secondary:"S",Tertiary:"T",Fourth:"4th"};
   const near=(ci,pre,lab)=>{for(const k in r){if(!k.startsWith(pre))continue;const v=+r[k];if(isFinite(v))out.push({p:v,ci,lab:lab(k)})}};
-  [["P","Primary",0,10**0],["S","Secondary",1,10],["T","Tertiary",2,100]].forEach(([k,nm,ci,m])=>{if(!p[k])return;
+  [["P","Primary",0,10**0],["S","Secondary",1,10],["T","Tertiary",2,100],["Q4","Fourth",6,1000]].forEach(([k,nm,ci,m])=>{if(!gOn(p,k))return;
     if(p.whole&&lo!=null){const D=(last<100?10:1)*m,a=Math.max(1,Math.ceil(Math.cbrt(lo*D)-1e-9)),z=Math.floor(Math.cbrt(hi*D)+1e-9);
       if(z-a<=70){for(let n=a;n<=z;n++)out.push({p:n**3/D,ci,lab:`${short[nm]} ${n}³`});return}}
     // near price: the 2 cubes above and the 2 below (primary, secondary), 4 and 4 for tertiary
-    const K=ci===2?4:2,e=Math.floor(Math.cbrt(last*m)+1e-9);
+    const K=ci===2||ci===6?4:2,e=Math.floor(Math.cbrt(last*m)+1e-9);
     for(let j=K;j>=1;j--){const n=e+1-j;if(n>=1)out.push({p:n**3/m,ci,lab:`${short[nm]} −${j}`})}
     for(let j=1;j<=K;j++){const n=e+j;out.push({p:n**3/m,ci,lab:`${short[nm]} +${j}`})}});
   if(p.SQ)near(3,"Square",x=>"Sq "+x.split(" ").pop());
@@ -520,7 +526,7 @@ function calcLevelsSafe(P){if(typeof calcLevels==="function")return calcLevels(P
   r["Primary cube −1"]=cb(e);r["Primary cube +1"]=cb(e+1);
   [[f,"Secondary",10],[g,"Tertiary",100]].forEach(([n,nm,d])=>{[-3,-2,-1].forEach(k=>r[`${nm} cube −${-k}`]=cb(n+k+1)/d);[1,2,3].forEach(k=>r[`${nm} cube +${k}`]=cb(n+k)/d)});
   r["Square −1"]=Math.floor(h)**2;r["Square +1"]=(Math.floor(h)+1)**2;return r}
-const gOp=(p,ci)=>{const v=[p.opP,p.opS,p.opT][ci]??p.op;return Math.max(.05,Math.min(1,(+v||50)/100))};// 50% by default (Dec 20)
+const gOp=(p,ci)=>{const v=ci===6?p.opQ:[p.opP,p.opS,p.opT][ci]??p.op;return Math.max(.05,Math.min(1,(+v||50)/100))};// 50% by default (Dec 20)
 /* Dec 20 (same as Crypto Gann): in dark mode the Cubes and Squares lines are drawn in a light version of their own colour, at the set
    opacity, so they show on black. Saved colours stay as set. */
 const GLC=new Map();
@@ -658,7 +664,7 @@ class GannPrim{
   // (for cubes across the whole chart) the visible prices change (Dec 20, same as Crypto Gann)
   updateAllViews(){if(!this.inst)return;const p=instP(this.inst),b=CH.bars,last=b.length?b[b.length-1].close:0;
     let lo=null,hi=null;if(p.whole)[lo,hi]=this.range();
-    const k=[last,JSON.stringify(p),JSON.stringify(this.inst.c||0),JSON.stringify(this.inst.cD||0),colors().dark,p.whole?lo+"|"+hi:""].join("§");
+    const k=[last,S.sym&&S.sym.key,JSON.stringify(p),JSON.stringify(this.inst.c||0),JSON.stringify(this.inst.cD||0),colors().dark,p.whole?lo+"|"+hi:""].join("§");
     if(k!==this.k){this.k=k;this.lv=gannLevels(this.inst,lo,hi)}}
   paneViews(){return[this.pv]}
   priceAxisViews(){return[]}// its labels go in the shared stacked column (stackLabels)
@@ -752,7 +758,7 @@ function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
   const gear=`<button class="lg-b" data-set="${inst.u}" aria-label="Settings">⚙</button><button class="lg-b" data-del="${inst.u}" aria-label="Remove">✕</button>`;
   if(inst.id==="lvl"){const p=instP(inst);const dots=[["D","PD"],["W","PW"],["M","PM"],["Q","PQ"]].map((g,ci)=>p[g[0]]||p[g[1]]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Key levels</span>${dots}${gear}</div>`}
-  if(inst.id==="gann"){const p=instP(inst);const dots=GT.map(([k,n],ci)=>p[k]?`<i class="dot" style="background:${gColI(inst,ci)}"></i>`:"").join("");
+  if(inst.id==="gann"){const p=instP(inst);const dots=GORD.map(ci=>gOn(p,GT[ci][0])?`<i class="dot" style="background:${gColI(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
   const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instCD(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;if(/^#[0-9a-f]{8}$/i.test(col))col=col.slice(0,7);return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
@@ -933,7 +939,7 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     h+=`<div class="st-g">Display</div><label class="st-r"><input type="checkbox" data-k="lab" ${p.lab?"checked":""}><span>Show labels</span></label>`;
   }else if(d.id==="gann"){
     const dkm=colors().dark;// colours and cube opacities shown and changed are the ones for the mode in use
-    h+=`<div class="st-g">Levels${dkm?" (dark mode colours)":""}</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span>${cpBtn(ci,gColI(inst,ci),d.cnames[ci])}</label>`).join("");
+    h+=`<div class="st-g">Levels${dkm?" (dark mode colours)":""}</div>`+GORD.map(ci=>{const k=GT[ci][0];return`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3||ci===6?" cube":""}</span>${cpBtn(ci,gColI(inst,ci),d.cnames[ci])}</label>`}).join("");
     h+=`<div class="st-g">Display</div>`+d.params.filter(x=>!GT.some(g=>g[0]===x.k)&&(dkm?!["opP","opS","opT"].includes(x.k):!x.dk)).map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`:`<label class="st-r"><span>${esc(x.l)}</span><input type="number" inputmode="decimal" data-k="${x.k}" value="${p[x.k]}" min="${x.min}" max="${x.max}" step="${x.step}"></label>`).join("");
   }else{
     if(d.multi){const p2=instP(inst);h+=`<div class="st-g">Lines</div>`+Array.from({length:d.multi},(_,i)=>`<div class="st-r ma-r"><input type="checkbox" data-k="o${i+1}" ${p2["o"+(i+1)]?"checked":""} aria-label="Show line ${i+1}"><span>${d.short}</span><input type="number" inputmode="numeric" data-k="l${i+1}" value="${p2["l"+(i+1)]}" min="1" max="2000" step="1" aria-label="Line ${i+1} length">${cpBtn(i,instC(inst,i),"Line "+(i+1))}${wSel(i,instW(inst,i,1.5))}</div>`).join("")}
