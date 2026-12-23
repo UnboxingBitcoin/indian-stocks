@@ -164,8 +164,16 @@ function withToday(raw,today,t,X=CH){// weeks and months: fold today's daily bar
 const built=t=>aggregate(CH.raw,t);
 async function fetchSet(t,key){// the first window of candles plus today's, kept apart from the chart (prefetch uses it too)
   const X={base:null,to:Date.now()};X.from=X.to-span(t)*864e5;
-  const [h,td]=await Promise.all([upHist(t,X.to,X.from,key),upToday(t,key).catch(()=>[])]);
+  let [h,td]=await Promise.all([upHist(t,X.to,X.from,key),upToday(t,key).catch(()=>[])]);
+  /* Dec 23 (user's Nifty 1D chart: candles stopped in late September, then today's candle, until the app was reopened):
+     Upstox once answered the long first window with candles that ended months early. When the newest candle is older than
+     a timeframe allows (holidays included), the last 100 days are asked for again on their own and merged in, up to twice. */
+  for(let i=0;i<2&&h.length&&X.to-h[h.length-1].ot>STALE[t.u]*864e5;i++){
+    await new Promise(r=>setTimeout(r,400*(i+1)));
+    const r=await upHist(t,X.to,Math.max(X.from,X.to-Math.min(span(t),100)*864e5),key).catch(()=>[]);
+    if(r.length)h=merge(h,r)}
   X.raw=withToday(h,td,t,X);return X}
+const STALE={minutes:7,hours:7,days:8,weeks:16,months:70};// days a timeframe's newest past candle may be behind today
 async function loadBars(k){
   const t=tf();CH.raw=[];CH.base=null;CH.to=Date.now();const g=CH.gen;CH.reached=false;CH.empty=0;
   const X=await fetchSet(t);
