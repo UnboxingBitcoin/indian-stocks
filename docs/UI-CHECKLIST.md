@@ -171,3 +171,4 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 - 23 Dec 2026: drawings button (left of Cubes) as big as Cubes (38 px, phones over 370 px); Indicators icon back to its old size.
 - 23 Dec 2026: a second candle/line button at the top right of the first indicator panel (RSI, MACD), just left of its number column; same switch as the main one, hidden when no panel is open.
 - 23 Dec 2026: Indices tab: GIFT Nifty button at the top opens TradingView's live GIFT Nifty page in a new tab.
+- 23 Dec 2026 (India only): Gann Cubes & Squares has a yellow Fourth cube (n³/1000, 4 above and 4 below the price, labels 4th ±n), off by default; "Fourth cube always on for Nifty 50" (on by default) shows it on the Nifty 50 chart.
