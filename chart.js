@@ -796,7 +796,7 @@ function legend(p){
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
   const b=CH.bars[i];if(!b)return;// a stale index while another symbol loads
   const pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
-  const px=pxNow();let h=`<div class="lg1"><i class="cg-live${CH.live?" on":""}" id="cg-live" title="${CH.live?"Live (updates every 10 seconds)":"Market closed"}"></i>${px?` <span class="${px.cls}">${px.html}</span>`:""} · ${tf().l}<span class="lg-ex"> · ${exLab(S.sym)}</span>${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${cRoll(el,b,i,p)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
+  const px=pxNow();let h=`<div class="lg1"><i class="cg-live${CH.live?" on":""}" id="cg-live" title="${CH.live?"Live (updates every 10 seconds)":"Market closed"}"></i>${px?` <span class="${px.cls}">${px.html}</span>`:""}<span class="lg-tf"> · ${tf().l}</span><span class="lg-ex"> · ${exLab(S.sym)}</span>${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${cRoll(el,b,i,p)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
   // indicator rows, with a small arrow under them that folds them up into one "⌄ 3" button, like TradingView
   const nI=S.inds.filter(x=>DEF(x.id)).length;
   if(nI&&S.legMin)h+=`<button class="lg-tg min" data-lgt aria-label="Show ${nI} indicator${nI>1?"s":""}" aria-expanded="false">${CHEV_D}<span>${nI}</span></button>`;
@@ -1299,6 +1299,17 @@ function openMore(){const dk=colors().dark;
 /* ---------- full screen ---------- */
 // Dec 14 (same as Crypto Gann): on phones and tablets in full screen, Auto/Log/Invert/Cubes/full screen sit in their own row at the
 // very bottom and the wheels sit above it, so swiping a wheel stays clear of the phone's home swipe
+/* Dec 24: after the phone turns from sideways back upright, iOS can leave the page shifted by the old orientation, so taps land beside
+   the buttons until the app is restarted ("when I come from the landscape mode to the vertical mode, the cubes button, auto button,
+   all the buttons are not working"). On each turn the page goes back to the top, the full-screen card is laid out again and the
+   chart's panels are sized for the new shape. */
+(function(){let land=innerWidth>innerHeight,t=0;
+  const turned=()=>{const now=innerWidth>innerHeight;if(now===land)return;land=now;clearTimeout(t);
+    t=setTimeout(()=>{try{window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;
+      const c=q("#cg-card");if(c){placeSc();c.style.transform="translateZ(0)";void c.offsetHeight;requestAnimationFrame(()=>{c.style.transform=""})}
+      if(CH.chart)sizePanes();if(typeof legend==="function")legend()}catch(e){}},300)};
+  addEventListener("resize",turned);addEventListener("orientationchange",turned);
+  try{if(window.visualViewport)visualViewport.addEventListener("resize",turned)}catch(e){}})();
 function placeSc(){const card=q("#cg-card"),sc=q("#cg-sc"),plot=card&&card.querySelector(".cg-plot");if(!sc||!plot)return;
   const low=card.classList.contains("full")&&coarse();
   if(low){if(sc.parentNode!==card)card.appendChild(sc)}else if(sc.parentNode!==plot)plot.insertBefore(sc,q("#cg-hint"))}
