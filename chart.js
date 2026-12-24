@@ -363,7 +363,7 @@ function colorsNow(){const cs=getComputedStyle(document.documentElement),v=k=>cs
     border:hc?(dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)"):dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.15)",cross:dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)",label:dark?"#363a45":"#131722",
     lvl:dark?"rgba(255,255,255,.28)":"rgba(0,0,0,.25)"}}
 // Dec 24: the line (and area) chart is white in dark mode, blue in light ("in dark mode I want it to switch to white color")
-const lineCols=()=>({color:colors().dark?"#ffffff":BLUE});
+const lineCols=()=>({color:S.lineCol==="blue"?BLUE:(colors().dark?"#ffffff":"#000000")});// the Line chart is black unless the user picks blue in ••• (Dec 24)
 const areaCols=()=>colors().dark?{lineColor:"#ffffff",topColor:"rgba(255,255,255,.22)",bottomColor:"rgba(255,255,255,.02)"}:{lineColor:BLUE,topColor:"rgba(41,98,255,.28)",bottomColor:"rgba(41,98,255,.02)"};
 function candleApply(){if(!CH.main)return;const t=S.type;
   if(t==="line"){try{CH.main.applyOptions(lineCols())}catch(e){}return}
@@ -1275,6 +1275,7 @@ function openMore(){const dk=colors().dark;
 <div class="mo-g">Theme</div><div class="mo-row"><button class="mo-c${dk?"":" on"}" data-a="light">Light</button><button class="mo-c${dk?" on":""}" data-a="dark">Dark</button></div>
 <div class="mo-g mo-csg">Candle colours (${dk?"dark":"light"} mode)</div><div class="mo-row mo-cs"></div>
 <div class="mo-g">Chart type</div><div class="mo-row mo-ty">${TYPES.map(([k,n])=>`<button class="mo-c${k===S.type?" on":""}" data-ty="${k}">${n}</button>`).join("")}</div>
+<div class="mo-g">Line colour</div><div class="mo-row mo-ty">${[["black","Black"],["blue","Blue"]].map(([k,n])=>`<button class="mo-c${(S.lineCol||"black")===k?" on":""}" data-lc="${k}">${n}</button>`).join("")}</div>
 <div class="mo-g">Price column</div><div class="mo-row"><button class="mo-c" data-a="auto" id="cg-auto">Auto</button><button class="mo-c${S.log?" on":""}" data-a="log">Log</button><button class="mo-c${S.inv?" on":""}" data-a="inv">Invert</button></div>
 <div class="mo-g">Gann</div><div class="mo-list"><button data-a="cubes">Cubes and Squares settings</button></div>
 <div class="mo-g">Stocks</div><div class="mo-list"><button data-a="find">Search stocks</button><button data-a="star"></button><button data-a="wl">Watchlists</button></div>
@@ -1285,7 +1286,8 @@ function openMore(){const dk=colors().dark;
   const csRow=()=>{const d=colors().dark,g=body.querySelector(".mo-csg"),r=body.querySelector(".mo-cs");if(!r)return;g.textContent=`Candle colours (${d?"dark":"light"} mode)`;
     r.innerHTML=(d?DSETS:CSETS).map(([k,n,u,w])=>`<button class="mo-c${k===candleSet()[0]?" on":""}" data-cs="${k}"><span class="cs-sw"><i style="background:${u}"></i><i style="background:${w}"></i></span>${n}</button>`).join("")};csRow();
   const star=()=>{const b=body.querySelector('[data-a="star"]'),on=inWl(S.sym.key);b.textContent=on?`★ Remove ${S.sym.sym} from ${wl().n}`:`☆ Add ${S.sym.sym} to ${wl().n}`};star();
-  body.onclick=e=>{const t=e.target.closest("[data-ty]"),cs=e.target.closest("[data-cs]");
+  body.onclick=e=>{const lc=e.target.closest("[data-lc]");if(lc){S.lineCol=lc.dataset.lc;save();if(S.type==="line"&&CH.main){try{CH.main.applyOptions(lineCols())}catch(x){}}body.querySelectorAll("[data-lc]").forEach(x=>x.classList.toggle("on",x===lc));return}
+    const t=e.target.closest("[data-ty]"),cs=e.target.closest("[data-cs]");
     if(cs){if(colors().dark)S.cuD=cs.dataset.cs;else S.cuL=cs.dataset.cs;save();chartTheme();legend();csRow();return}
     if(t){const v=snapView();S.type=t.dataset.ty;save();if(CH.ctyIc)CH.ctyIc();mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true));
       body.querySelectorAll("[data-ty]").forEach(x=>x.classList.toggle("on",x===t));return}
