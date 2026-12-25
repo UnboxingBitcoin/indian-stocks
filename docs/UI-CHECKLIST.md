@@ -182,3 +182,4 @@ Shares the chart rules of the Crypto Gann site (its docs/UI-CHECKLIST.md). Last 
 - 24 Dec 2026: line and area chart white in dark mode, blue in light.
 - 24 Dec 2026: sideways row: icon pill (lists, drawing tools, indicators, alerts, three dots) taken out again; timeframe strip wider. Row now: wheels, strip, Log, Lvl, Auto, Invert, drawings button, Cubes, full screen.
 - 24 Dec: Line chart is black by default (the candle/line shortcut); ••• menu → Chart type → Line colour switches Black / Blue.
+- 25 Dec: RSI opens zoomed to 10-90 (was 15-85).
