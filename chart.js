@@ -879,12 +879,12 @@ function gannAttach(){// Cubes & Squares only draws on top of the candles, so tu
   if(!CH.chart||!CH.main)return;if(CH.gp&&CH.gpOn){try{CH.gpOn.detachPrimitive(CH.gp)}catch(e){}CH.gpOn=null}
   const inst=S.inds.find(x=>x.id==="gann"&&!x.hide);
   if(inst){if(!CH.gp)CH.gp=new GannPrim();CH.gp.inst=inst;inst._pane=0;CH.main.attachPrimitive(CH.gp);CH.gpOn=CH.main;CH.gp.req&&CH.gp.req()}}
-function addInd(id){const d=DEF(id);if(!d)return;
+function addInd(id){const d=DEF(id);if(!d)return;if(id==="gann"&&!CH.ac)S.gannAuto=0;
   if(id==="gann"||id==="vol"||id==="lvl"){const ex=S.inds.find(x=>x.id===id);if(ex){ex.hide=false;changed(id);return ex}}
   const inst={u:uid++,id};if(id==="gann"&&S.gannP){inst.p={...S.gannP.p};inst.c=S.gannP.c&&[...S.gannP.c];if(S.gannP.cD)inst.cD=[...S.gannP.cD]}
   S.inds.push(inst);changed(id);return inst}
 function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x=S.inds[i];
-  if(x.id==="gann")S.gannP={p:x.p,c:x.c,cD:x.cD};
+  if(x.id==="gann"){if(!CH.ac)S.gannAuto=0;S.gannP={p:x.p,c:x.c,cD:x.cD}}
   // take its lines off the chart first: the rebuild only clears indicators that are still in the list
   if(CH.chart)(x._s||[]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});x._s=null;x._pane=null;S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
 function sheet(title,body,wide){const re=!!q(".cg-sheet");closeSheet(true);const w=document.createElement("div");w.className="cg-sheet"+(re?" re":"");
@@ -1921,7 +1921,9 @@ async function bcFresh(g){// a kept chart is on screen: add today's newer candle
     CH.raw=withToday(CH.raw,td,t);CH.bars=built(t);drawAll();
     if(v&&v.end){const e=CH.bars.length-1+v.gap;CH.chart.timeScale().setVisibleLogicalRange({from:e-(v.lr.to-v.lr.from),to:e})}
     header();const o=BC.get(CH.key);if(o)o.at=Date.now();bcSave()}catch(e){}}
-async function reload(force){
+// Dec 25: above 1D (3D, 1W, 1M...) the Gann cubes switch off by themselves and come back on 1D or lower; a manual toggle cancels the return
+function cubeAuto(){const t=allTfs().find(z=>z.k===S.tf);if(!t)return;const hi=t.sec>86400,g=S.inds.find(x=>x.id==="gann"&&!x.hide);CH.ac=1;try{if(hi&&g){removeInd(g.u);S.gannAuto=1}else if(!hi&&S.gannAuto&&!g){addInd("gann");S.gannAuto=0}}finally{CH.ac=0}}
+async function reload(force){cubeAuto();
   bcSave();const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;const key=bcKey();
   CH.chart.applyOptions({timeScale:{timeVisible:tf().sec<86400}});
   const k=CH.keep;CH.ld=true;
@@ -1965,7 +1967,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="India Gann"}
 // for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
-window.IG={S,save,toast,sheet,closeSheet,h2el,esc,
+window.IG={S,setTf,save,toast,sheet,closeSheet,h2el,esc,
   ref:()=>({chart:CH.chart,main:CH.main,sym:S.sym,last:CH.bars&&CH.bars.length?CH.bars[CH.bars.length-1].close:null,drawing:!!(D.tool||D.pend)}),
   apply(w,key){if(w==="d"){if(key===S.sym.key&&CH.chart){loadDraw();drawAll()}return}
     const tf0=window.IG._tf;norm();
