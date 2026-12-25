@@ -1125,9 +1125,14 @@ function syncAuto(){if(!CH.chart)return;
 // Haptics. Android: a short vibration on each step. iPhone: Safari only ticks when a real switch control is tapped.
 // Since iOS 26.5 a switch toggled by code no longer ticks, so each wheel is covered by an invisible real switch (.wh-hap):
 // a tap on the wheel lands on it and the phone ticks. On older iPhones the code toggle below still ticks on each step.
+function hap(){buzz()}
 function buzz(){try{if(navigator.vibrate&&navigator.vibrate(8))return;if(!IOS)return;
   const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");l.appendChild(i);
   l.setAttribute("aria-hidden","true");l.style.cssText="position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0";document.body.appendChild(l);l.click();l.remove()}catch(e){}}
+
+// Dec 25: every button gives the same short haptic tick as the wheels (Android vibration; iPhone via the hidden switch), without the wheel sound
+document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("button,[role=button],.mo-c,.tvb-b");if(b&&!b.disabled&&!b.closest(".cg-wheel"))hap()},true);
+
 // a soft tick on each wheel step (the user asked for 20%, then a quarter of that, then a tenth of that; Dec 21: 60% quieter again, gain .075 to .03; Dec 23: "Double th volume of timeframe wheel sound tick", .06). Web Audio only starts after a tap, so the first touch wakes it.
 // "ambient" lets the tick mix with any music playing, and the phone's silent switch still mutes it.
 const AU={c:null,b:null};
