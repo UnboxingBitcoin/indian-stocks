@@ -24,6 +24,7 @@ FEEDS = [  # (source, feed, default topic, domain: if the site refuses us, a Goo
 GOOGLE = [  # Google News (India edition) searches; kept only from the publishers in MAJOR
     "\"bags order\" OR \"wins order\" OR \"secures order\" OR \"order worth\" OR \"bags contract\" OR \"order inflow\"",
     "crore order OR contract shares surge OR jump",
+    "\"receives order\" OR \"order win\" OR \"letter of award\" OR \"L1 bidder\" OR \"work order\" OR \"bags project\"",
     "\"Q3 results\" OR \"quarterly results\" OR \"net profit\" India",
     "RBI OR inflation OR GDP OR rupee OR \"repo rate\" OR \"fiscal deficit\" India",
     "India China OR India Pakistan OR India tariff OR India geopolitics OR \"trade deal\" India",
