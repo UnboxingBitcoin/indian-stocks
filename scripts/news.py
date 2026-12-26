@@ -195,6 +195,10 @@ def main(out_dir, prev_path=None):
         b = bse_orders(); got += b; feeds["BSE order filings"] = len(b)
     except Exception as e:
         feeds["BSE order filings"] = 0; failed.append(f"BSE filing: {type(e).__name__}")
+        if isinstance(e, urllib.error.HTTPError):
+            try: body = e.read()[:300]
+            except Exception: body = b""
+            print("BSE refused:", e.code, e.reason, e.headers.get("Server"), body)
     if failed:  # keep what a failed feed had last time
         names = {f.split(":")[0] for f in failed}
         got += [p for p in prev if p.get("s") in names]
