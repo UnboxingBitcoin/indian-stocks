@@ -1,13 +1,13 @@
 """Headlines for the India Gann News tab (Dec 26, owner: "Build same news thing for india too. Many parts: Market news, like orders
 company getting, results; Macro; Geopolitics india; Economic news").
-Reads public RSS feeds (Indian business sites and Google News India searches) and BSE order filings, keeps headlines from the last 7 days, tags each by its
+Reads public RSS feeds (Indian business sites and Google News India searches), keeps headlines from the last 7 days, tags each by its
 words (ord orders, res results, mkt markets, mac macro, eco economy, geo geopolitics) and writes news.json:
 {"asof": ISO time, "feeds": {feed: count}, "items": [{"t": title, "u": link, "s": source, "d": unix time, "k": [topics]}]}.
 Usage: python scripts/news.py OUT_DIR [PREVIOUS_news.json]   (a source that fails keeps its headlines from the previous file)."""
 import json, os, re, sys, time, html, urllib.request, urllib.parse, urllib.error
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 
 FEEDS = [  # (source, feed, default topic, domain: if the site refuses us, a Google News search of that domain stands in)
     ("Economic Times", "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms", "mkt", "economictimes.indiatimes.com"),
@@ -24,6 +24,7 @@ FEEDS = [  # (source, feed, default topic, domain: if the site refuses us, a Goo
 GOOGLE = [  # Google News (India edition) searches; kept only from the publishers in MAJOR
     "\"bags order\" OR \"wins order\" OR \"secures order\" OR \"order worth\" OR \"bags contract\" OR \"order inflow\"",
     "crore order OR contract shares surge OR jump",
+    "\"receives order\" OR \"order win\" OR \"letter of award\" OR \"L1 bidder\" OR \"work order\" OR \"bags project\"",
     "\"Q3 results\" OR \"quarterly results\" OR \"net profit\" India",
     "RBI OR inflation OR GDP OR rupee OR \"repo rate\" OR \"fiscal deficit\" India",
     "India China OR India Pakistan OR India tariff OR India geopolitics OR \"trade deal\" India",
@@ -116,53 +117,6 @@ def tag(it, default=None):
     if default and not k: k.append(default)
     return k
 
-# ---- BSE company filings: orders (Dec 26, owner said "Yes" to adding exchange filings to the Orders chip) ----
-BSE_API = "https://api.bseindia.com/BseIndiaAPI/api/AnnSubCategoryGetData/w"
-BSE_HDR = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
-           "Accept": "application/json, text/plain, */*", "Referer": "https://www.bseindia.com/", "Origin": "https://www.bseindia.com"}
-ORDER_SUB = re.compile(r"award of order|receipt of order|bagging|order win|letter of award", re.I)
-IST = timezone(timedelta(hours=5, minutes=30))
-
-def bse_get(params):
-    req = urllib.request.Request(BSE_API + "?" + urllib.parse.urlencode(params), headers=BSE_HDR)
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return json.loads(r.read().decode("utf-8", "replace"))
-
-def bse_item(r):
-    sub = (r.get("SUBCATNAME") or "") + " " + (r.get("NEWSSUB") or "")
-    if not ORDER_SUB.search(sub): return None
-    name = clean(r.get("SLONGNAME") or "").replace(" Ltd.", " Ltd").replace(" Limited", " Ltd")
-    head = clean(r.get("HEADLINE") or r.get("NEWSSUB") or "")
-    head = re.sub(r"^(?:intimation|disclosure|announcement)\s+(?:under|of|regarding)\s+regulation\s*30[^-:]*[-:]\s*", "", head, flags=re.I)
-    if not name or len(head) < 8: return None
-    t = f"{name}: {head}"
-    if len(t) > 200: t = t[:197].rsplit(" ", 1)[0] + "…"
-    att = (r.get("ATTACHMENTNAME") or "").strip()
-    u = ("https://www.bseindia.com/xml-data/corpfiling/AttachLive/" + urllib.parse.quote(att)) if att else "https://www.bseindia.com/corporates/ann.html"
-    try: d = int(datetime.fromisoformat((r.get("NEWS_DT") or r.get("DT_TM") or "")[:19]).replace(tzinfo=IST).timestamp())
-    except Exception: return None
-    return {"t": t, "u": u, "s": "BSE filing", "d": d, "k": ["ord"]}
-
-def bse_orders(days=7, pages=8):
-    """Order filings of the last few days. First asks BSE for the order sub-category only; if that gives nothing, reads the
-    "Company Update" category and keeps the order ones."""
-    today = datetime.now(IST); frm = (today - timedelta(days=days)).strftime("%Y%m%d"); to = today.strftime("%Y%m%d")
-    base = {"strPrevDate": frm, "strScrip": "", "strSearch": "P", "strToDate": to, "strType": "C"}
-    out, seen_sub = [], {}
-    for cat, sub in (("Company Update", "Award of Order / Receipt of Order"), ("Company Update", "-1")):
-        for pg in range(1, pages + 1):
-            data = bse_get(dict(base, pageno=pg, strCat=cat, subcategory=sub))
-            rows = data.get("Table") or []
-            for r in rows:
-                n = r.get("SUBCATNAME") or "?"; seen_sub[n] = seen_sub.get(n, 0) + 1
-                it = bse_item(r)
-                if it: out.append(it)
-            if len(rows) < 50: break
-            time.sleep(0.5)
-        if out: break
-    print("BSE sub-categories seen:", json.dumps(dict(sorted(seen_sub.items(), key=lambda x: -x[1])[:12])))
-    return out
-
 def norm(t): return re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()[:90]
 
 def main(out_dir, prev_path=None):
@@ -191,14 +145,6 @@ def main(out_dir, prev_path=None):
             if not items: failed.append(f"{name}: {type(e).__name__}")
         for it in items: it["k"] = tag(it, default)
         got += items; feeds[label] = feeds.get(label, 0) + len(items)
-    try:
-        b = bse_orders(); got += b; feeds["BSE order filings"] = len(b)
-    except Exception as e:
-        feeds["BSE order filings"] = 0; failed.append(f"BSE filing: {type(e).__name__}")
-        if isinstance(e, urllib.error.HTTPError):
-            try: body = e.read()[:300]
-            except Exception: body = b""
-            print("BSE refused:", e.code, e.reason, e.headers.get("Server"), body)
     if failed:  # keep what a failed feed had last time
         names = {f.split(":")[0] for f in failed}
         got += [p for p in prev if p.get("s") in names]
