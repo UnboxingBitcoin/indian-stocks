@@ -518,11 +518,17 @@ const GORD=[0,1,2,6,3,4,5];
 const GSTY=[{w:2,d:[]},{w:1.5,d:[]},{w:1.2,d:[6,4]},{w:1.2,d:[2,3]},{w:1,d:[8,3,2,3]},{w:1,d:[8,3,2,3]},{w:1,d:[]}];
 const N50="NSE_INDEX|Nifty 50";
 const gOn=(p,k)=>k==="Q4"?!!(p.Q4||(p.Q4N&&S.sym&&S.sym.key===N50)):!!p[k];
+/* Dec 26: which cubes a timeframe shows ("on 1 day there is only the primary cubes will be there, also on 12 hour, and below the 12 hour
+   time frame the primary and secondary cubes will be there, and below the 4 hour time frame all the cubes will be there").
+   12h and up: primary only; 4h up to 12h: primary and secondary; under 4h: all (the fourth cube goes with the tertiary). Squares are
+   not affected. */
+const gTier=()=>{const s=(tf()||{}).sec||86400;return s>=43200?0:s>=14400?1:2};
 function gannLevels(inst,lo,hi){
   const p=instP(inst),out=[],b=CH.bars;if(!b.length)return out;const last=b[b.length-1].close;
   const r=calcLevelsSafe(last),short={Primary:"P",Secondary:"S",Tertiary:"T",Fourth:"4th"};
   const near=(ci,pre,lab)=>{for(const k in r){if(!k.startsWith(pre))continue;const v=+r[k];if(isFinite(v))out.push({p:v,ci,lab:lab(k)})}};
-  [["P","Primary",0,10**0],["S","Secondary",1,10],["T","Tertiary",2,100],["Q4","Fourth",6,1000]].forEach(([k,nm,ci,m])=>{if(!gOn(p,k))return;
+  const tier=gTier();
+  [["P","Primary",0,10**0],["S","Secondary",1,10],["T","Tertiary",2,100],["Q4","Fourth",6,1000]].forEach(([k,nm,ci,m])=>{if(!gOn(p,k)||Math.min(ci,2)>tier)return;
     if(p.whole&&lo!=null){const D=(last<100?10:1)*m,a=Math.max(1,Math.ceil(Math.cbrt(lo*D)-1e-9)),z=Math.floor(Math.cbrt(hi*D)+1e-9);
       if(z-a<=70){for(let n=a;n<=z;n++)out.push({p:n**3/D,ci,lab:`${short[nm]} ${n}³`});return}}
     // near price: the 2 cubes above and the 2 below (primary, secondary), 4 and 4 for tertiary
@@ -676,7 +682,7 @@ class GannPrim{
   // (for cubes across the whole chart) the visible prices change (Dec 20, same as Crypto Gann)
   updateAllViews(){if(!this.inst)return;const p=instP(this.inst),b=CH.bars,last=b.length?b[b.length-1].close:0;
     let lo=null,hi=null;if(p.whole)[lo,hi]=this.range();
-    const k=[last,S.sym&&S.sym.key,JSON.stringify(p),JSON.stringify(this.inst.c||0),JSON.stringify(this.inst.cD||0),colors().dark,p.whole?lo+"|"+hi:""].join("§");
+    const k=[last,S.sym&&S.sym.key,JSON.stringify(p),JSON.stringify(this.inst.c||0),JSON.stringify(this.inst.cD||0),colors().dark,gTier(),p.whole?lo+"|"+hi:""].join("§");
     if(k!==this.k){this.k=k;this.lv=gannLevels(this.inst,lo,hi)}}
   paneViews(){return[this.pv]}
   priceAxisViews(){return[]}// its labels go in the shared stacked column (stackLabels)
@@ -1967,7 +1973,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="India Gann"}
 // for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
-window.IG={S,setTf,save,toast,sheet,closeSheet,h2el,esc,
+window.IG={S,setTf,gTier,gLv:()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide);return g?[...new Set(gannLevels(g).map(x=>x.ci))].sort():null},save,toast,sheet,closeSheet,h2el,esc,
   ref:()=>({chart:CH.chart,main:CH.main,sym:S.sym,last:CH.bars&&CH.bars.length?CH.bars[CH.bars.length-1].close:null,drawing:!!(D.tool||D.pend)}),
   apply(w,key){if(w==="d"){if(key===S.sym.key&&CH.chart){loadDraw();drawAll()}return}
     const tf0=window.IG._tf;norm();
