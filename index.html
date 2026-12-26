@@ -18,7 +18,7 @@
 <script>/* the chart opens first: start its library downloading now, alongside the page */
 ["vendor/lightweight-charts.standalone.production.js?v=4","indicators.js?v=19"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap"></noscript><!-- Dec 23: fonts load without holding up the first paint -->
-<link rel="stylesheet" href="style.css?v=60">
+<link rel="stylesheet" href="style.css?v=61">
 <link rel="stylesheet" href="hig.css?v=7">
 </head>
 <body>
@@ -40,6 +40,12 @@
   </section>
 
   <!-- Levels scanner -->
+  <section class="view" id="v-news">
+    <div class="section"><div class="row between"><h2>News</h2><span class="sub" id="nw-asof"></span></div>
+      <div class="chips" id="nw-tabs" style="margin:10px 0"></div>
+      <div id="nw-list"><div class="empty">Loading…</div></div>
+      <div class="sub" style="margin-top:10px">Headlines only, newest first, from Economic Times, Moneycontrol, Mint, Business Standard, BusinessLine and major publishers on Google News. Checked every 15 minutes. Tap a headline to read it on its site.</div></div>
+  </section>
   <section class="view" id="v-chart">
     <div class="cg-card" id="cg-card">
       <div class="cg-plot">
@@ -129,6 +135,7 @@
 
 <nav><div class="in">
   <button data-v="indices" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Indices</span></button>
+  <button data-v="news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5M8 16h3"/></svg><span>News</span></button>
   <button data-v="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Watchlist</span></button>
   <button data-v="chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v3M7 15v6M17 3v6M17 18v3"/><rect x="4.5" y="6" width="5" height="9" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1" fill="currentColor"/></svg><span>Chart</span></button>
   <button data-v="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg><span>Cubes</span></button>
@@ -413,7 +420,26 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   if(b.dataset.v==="indices"&&st.sel){st.sel=null;$("#idx-detail").style.display="none";$("#idx-home").style.display="block"}
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));document.body.dataset.v=b.dataset.v;window.scrollTo(0,0);
-  if(window.chartView)chartView(b.dataset.v)});
+  if(window.chartView)chartView(b.dataset.v);if(b.dataset.v==="news")newsLoad()});
+/* ---------- News tab (Dec 26: "Build same news thing for india too. Many parts: Market news, like orders company getting, results;
+   Macro; Geopolitics india; Economic news"). Headlines come from news.json on the "news" branch, collected every 15 minutes by
+   .github/workflows/news.yml (scripts/news.py). */
+const NEWS="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/news/news.json";
+const NW={d:null,t:0,k:(()=>{try{return localStorage.getItem("ig-news-k")||"all"}catch(e){return "all"}})()};
+const NWT=[["all","All"],["ord","Orders"],["res","Results"],["mkt","Markets"],["mac","Macro"],["eco","Economy"],["geo","Geopolitics"]];
+const nwAgo=d=>{const m=Math.max(0,Math.round((Date.now()/1000-d)/60));return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" d ago"};
+function newsDraw(){const box=$("#nw-list");if(!box)return;
+  $("#nw-tabs").innerHTML=NWT.map(([k,l])=>`<button class="chip${NW.k===k?" on":""}" data-k="${k}">${esc(l)}</button>`).join("");
+  $("#nw-tabs").onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;NW.k=b.dataset.k;try{localStorage.setItem("ig-news-k",NW.k)}catch(x){}newsDraw()};
+  if(!NW.d){box.innerHTML=`<div class="empty">${NW.t?"Headlines didn't load. Pull to refresh or try again in a minute.":"Loading…"}</div>`;return}
+  const L=NW.d.items.filter(i=>NW.k==="all"||(i.k||[]).includes(NW.k)).slice(0,80);
+  box.innerHTML=L.length?L.map(i=>`<a class="nw-i" href="${esc(/^https?:\/\//.test(i.u)?i.u:"#")}" target="_blank" rel="noopener noreferrer"><div class="nw-t">${esc(i.t)}</div><div class="nw-m">${esc(i.s)} · ${nwAgo(i.d)}</div></a>`).join(""):`<div class="empty">No headlines in this group in the last week.</div>`;
+  const a=NW.d.asof?new Date(NW.d.asof):null;$("#nw-asof").textContent=a?"updated "+nwAgo(a.getTime()/1000):""}
+async function newsLoad(force){if(!force&&NW.d&&Date.now()-NW.t<5*60e3){newsDraw();return}
+  NW.t=Date.now();newsDraw();
+  try{const r=await fetch(NEWS+"?t="+Math.floor(Date.now()/120e3));if(!r.ok)throw 0;const d=await r.json();if(d&&Array.isArray(d.items))NW.d=d}catch(e){}
+  newsDraw()}
+setInterval(()=>{if(document.body.dataset.v==="news"&&!document.hidden)newsLoad(true)},5*60e3);
 const THEMES=[["pista","Pista","#cfe8b0"],["butter","Butter","#ffe8a3"],["sky","Sky","#bfe3ff"],["bubblegum","Bubblegum","#ffc9e0"],["lilac","Lilac","#d9ccff"],["night","Night","#121a0f"],["mono","Mono","linear-gradient(135deg,#ffffff 50%,#000000 50%)"],["noir","Noir","#000000"]];
 function applyTheme(t){
   t=THEMES.some(x=>x[0]===t)?t:"pista";

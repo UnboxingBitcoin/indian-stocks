@@ -22,7 +22,8 @@ FEEDS = [  # (source, feed, default topic, domain: if the site refuses us, a Goo
     ("BusinessLine", "https://www.thehindubusinessline.com/markets/feeder/default.rss", "mkt", "thehindubusinessline.com"),
 ]
 GOOGLE = [  # Google News (India edition) searches; kept only from the publishers in MAJOR
-    "\"bags order\" OR \"wins order\" OR \"secures order\" OR \"order worth\" OR \"order inflow\"",
+    "\"bags order\" OR \"wins order\" OR \"secures order\" OR \"order worth\" OR \"bags contract\" OR \"order inflow\"",
+    "crore order OR contract shares surge OR jump",
     "\"Q3 results\" OR \"quarterly results\" OR \"net profit\" India",
     "RBI OR inflation OR GDP OR rupee OR \"repo rate\" OR \"fiscal deficit\" India",
     "India China OR India Pakistan OR India tariff OR India geopolitics OR \"trade deal\" India",
@@ -47,6 +48,8 @@ TAGS = {  # a headline can carry several topics
     "geo": r"china|pakistan|tariffs?|trump|\bwar\b|border|sanctions?|russia|ukraine|middle east|israel|\biran\b|gaza|geopolit|trade deal|trade talks|bilateral|\bg20\b|brics|\bquad\b|diplomat|\bus-india|india-us|bangladesh|nepal|sri lanka|maldives|red sea|strait of hormuz|opec",
 }
 TAGRE = {k: re.compile(v, re.I) for k, v in TAGS.items()}
+# daily price lists and buy tips are not headlines
+JUNK = re.compile(r"(?:gold|silver|petrol|diesel|lpg)(?: and \w+)? (?:rate|price)s? today|today.s (?:gold|silver|petrol|diesel) (?:rate|price)|stocks? to buy|shares? to buy|stock recommendations?|buy or sell|stocks? picks?|horoscope|lottery|\bquiz\b|word of the day", re.I)
 UA = "Mozilla/5.0 (compatible; IndiaGannNews/1.0)"
 
 def fetch(url, tries=3):
@@ -143,10 +146,11 @@ def main(out_dir, prev_path=None):
     for it in sorted(got, key=lambda x: -x["d"]):
         if it["d"] < cutoff or it["d"] > now + 3600: continue
         if not it.get("k"): continue  # Google results that match none of the topics
+        if JUNK.search(it["t"]): continue
         n = norm(it["t"])
         if n in seen: continue
         seen.add(n); items.append(it)
-    items = items[:250]
+    items = items[:400]
     os.makedirs(out_dir, exist_ok=True)
     doc = {"asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "feeds": feeds, "items": items}
     json.dump(doc, open(os.path.join(out_dir, "news.json"), "w"), ensure_ascii=False, separators=(",", ":"))

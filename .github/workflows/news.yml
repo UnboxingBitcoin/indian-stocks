@@ -29,7 +29,7 @@ jobs:
         run: |
           mkdir out && curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/news/news.json" -o prev.json || echo '{}' > prev.json
           python code/scripts/news.py out prev.json
-          python -c "import json;d=json.load(open('out/news.json'));print(len(d['items']),'headlines');[print(' ',i['s'],'|',i['t'][:90],'|',','.join(i['k'])) for i in d['items'][:12]]"
+          python -c "import json,collections;d=json.load(open('out/news.json'));print(len(d['items']),'headlines',collections.Counter(k for i in d['items'] for k in i['k']));[print(' ',i['s'],'|',i['t'][:90],'|',','.join(i['k'])) for i in d['items'][:12]]"
       - name: Publish
         if: github.event_name != 'pull_request'
         run: |
