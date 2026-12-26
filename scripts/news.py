@@ -40,7 +40,7 @@ ALIAS = {"the economic times": "Economic Times", "etmarkets": "Economic Times", 
          "bloomberg.com": "Bloomberg", "the times of india": "Times of India", "the indian express": "Indian Express", "theprint": "The Print"}
 
 TAGS = {  # a headline can carry several topics
-    "ord": r"\bbags?\b|\bbagged\b|wins? (?:an? )?(?:order|contract)|secures? (?:an? )?(?:order|contract)|order (?:worth|inflow|book|win)|\borders? (?:from|of rs|worth)|contract worth|letter of (?:award|intent)|\bl1 bidder|lowest bidder|work order|purchase order",
+    "ord": r"\b(?:receives?|received|gets|got|bags?|bagged|wins?|won|secures?|secured|clinches|clinched|lands|landed|grabs|bagging|winning|securing)\b[^.;]{0,45}?\b(?:orders?|contracts?|projects?|tenders?|LoAs?)\b|crore (?:order|contract)|orders? (?:worth|inflow|book|win|from|valued)|letter of (?:award|intent)|\bl1 bidder|lowest bidder|work order|purchase order|\border wins?\b",
     "res": r"\bq[1-4]\b|quarterly|\bresults?\b|net profit|profit (?:rises|falls|jumps|surges|drops|declines|grows|up|down)|\bpat\b|\bebitda\b|earnings|revenue (?:rises|falls|grows|up|down)|\byoy\b|year-on-year|beats estimates|misses estimates",
     "mkt": r"sensex|nifty|\bstocks?\b|\bshares?\b|\bipo\b|\bsebi\b|\bfiis?\b|\bdiis?\b|\bfpis?\b|block deal|smallcap|midcap|largecap|target price|brokerage|\bnse\b|\bbse\b|dalal street|market cap|\brally\b|sell-off|f&o|mutual funds?",
     "mac": r"\brbi\b|repo rate|inflation|\bcpi\b|\bwpi\b|\bgdp\b|rupee|bond yields?|fiscal deficit|current account|forex reserves?|interest rates?|monetary policy|\biip\b|\bpmi\b|the fed\b|fed rate|crude oil|liquidity|\bmpc\b",
@@ -86,7 +86,12 @@ def clean(t):
     return re.sub(r"\s+", " ", t)
 
 def parse(raw, source, google=False):
-    root = ET.fromstring(raw)
+    try: root = ET.fromstring(raw)
+    except ET.ParseError:  # some feeds now and then carry a bare "&" or control characters: tidy and try once more
+        t = raw.decode("utf-8", "replace")
+        t = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", t)
+        t = re.sub(r"&(?!(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);)", "&amp;", t)
+        root = ET.fromstring(t.encode("utf-8"))
     A = "{http://www.w3.org/2005/Atom}"
     items = root.findall(".//item") or root.findall(f".//{A}entry")
     out = []
