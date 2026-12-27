@@ -84,7 +84,7 @@ const CO=[["HDFCBANK", "HDFC Bank", "fin", 11.3],
  ["HDFCLIFE", "HDFC Life", "fin", 0.53],
  ["TMPV", "Tata Motors PV", "auto", 0.45]];
 const Y0=1995,Y1=2026,SRC="https://niftyindices.com/docs/default-source/indices/nifty-50/nifty-50-whitepaper_2026.pdf";
-const st={i:Y.length-1,hi:null,co:null,built:false};
+const st={i:Y.length-1,hi:null,co:null,mode:"now",ix:"sec"};
 const LAST=Y.length-1;
 const col=k=>SEC.find(s=>s[0]===k)[2],nm=k=>SEC.find(s=>s[0]===k)[1];
 const f1=v=>(Math.round(v*10)/10).toFixed(1);
@@ -120,46 +120,74 @@ function note(){const S=Y[st.i];const a=[`Nifty 50, ${S.d}. ${S.full?"Full marke
    maybe 0.5% of share, that will be represented on the chart with the name of the company. I can tap on the pie chart") */
 const SHORT={SBIN:"SBI",KOTAKBANK:"Kotak Bank",SHRIRAMFIN:"Shriram Fin.",RELIANCE:"Reliance",LT:"L&T",BHARTIARTL:"Airtel",HINDUNILVR:"HUL",
   MARUTI:"Maruti",APOLLOHOSP:"Apollo Hosp.",MAXHEALTH:"Max Health",ADANIENT:"Adani Ent.",INDIGO:"IndiGo",ULTRACEMCO:"UltraTech",
-  TATACONSUM:"Tata Consumer",TMPV:"Tata Motors PV",HCLTECH:"HCL Tech",EICHERMOT:"Eicher",NESTLEIND:"Nestle",ETERNAL:"Eternal",HDFCBANK:"HDFC Bank"};
+  TATACONSUM:"Tata Consumer",TMPV:"Tata Motors PV",HCLTECH:"HCL Tech",EICHERMOT:"Eicher",NESTLEIND:"Nestle",ETERNAL:"Eternal",HDFCBANK:"HDFC Bank",
+  BEL:"BEL",SUNPHARMA:"Sun Pharma",ADANIPORTS:"Adani Ports",POWERGRID:"Power Grid",INFY:"Infosys",DRREDDY:"Dr Reddy's",BAJFINANCE:"Bajaj Finance",TATASTEEL:"Tata Steel",ASIANPAINT:"Asian Paints",TECHM:"Tech Mahindra","M&M":"M&M"};
 const CCOL=["#1565c0","#ef6c00","#2e7d32","#8e24aa","#00897b","#d81b60","#f9a825","#6d4c41","#00acc1","#5c6bc0","#7cb342","#ff7043","#546e7a","#ab47bc"];
-function coPie(k){const L=CO.filter(c=>c[2]===k).sort((a,b)=>b[3]-a[3]),tot=L.reduce((s,c)=>s+c[3],0),cx=180,cy=150,R0=48,R1=92;let a=0,h="",labs=[];
-  L.forEach((c,i)=>{const a1=a+c[3]/tot*Math.PI*2,on=st.hi===c[0],mid=(a+a1)/2,dx=on?5*Math.sin(mid):0,dy=on?-5*Math.cos(mid):0,col=CCOL[i%CCOL.length];
-    h+=`<path d="${arc(cx+dx,cy+dy,R0,on?R1+5:R1,a,a1)}" fill="${col}" data-c="${c[0]}" opacity="${st.hi&&!on?.45:1}" stroke="var(--card)" stroke-width="1.2"><title>${esc(c[1])} ${c[3].toFixed(2)}%</title></path>`;
-    if(c[3]>=0.5)labs.push({c,mid,col,side:Math.sin(mid)>=0?1:-1,y:cy-(R1+10)*Math.cos(mid)});a=a1});
-  // names beside the pie, stepped apart so they never sit on each other
-  for(const sd of[1,-1]){const g=labs.filter(l=>l.side===sd).sort((p,q)=>p.y-q.y);let last=-1e9;
-    for(const l of g){l.ly=Math.max(l.y,last+14);last=l.ly}
-    const over=g.length?g[g.length-1].ly-(cy*2-8):0;if(over>0)g.forEach(l=>l.ly-=over);
+/* one pie of companies: L = [[symbol, name, colour, weight]]; every company over `min`% is named beside its slice, and when one side runs
+   out of room the biggest companies keep their names */
+function cPie(L,cTop,cSub,aria,min,sub){const tot=L.reduce((s,c)=>s+c[3],0),big=L.length>16,H=big?440:300,cx=180,cy=H/2,R1=big?122:92,R0=Math.round(R1*.52);let a=0,h="",labs=[];
+  L.forEach(c=>{const a1=a+c[3]/tot*Math.PI*2,on=st.hi===c[0],mid=(a+a1)/2,dx=on?5*Math.sin(mid):0,dy=on?-5*Math.cos(mid):0;
+    h+=`<path d="${arc(cx+dx,cy+dy,R0,on?R1+5:R1,a,a1)}" fill="${c[2]}" data-c="${c[0]}" opacity="${st.hi&&!on?.45:1}" stroke="var(--card)" stroke-width="${big?.8:1.2}"><title>${esc(c[1])} ${c[3].toFixed(2)}%</title></path>`;
+    if(c[3]>=min)labs.push({c,mid,side:Math.sin(mid)>=0?1:-1,y:cy-(R1+10)*Math.cos(mid)});a=a1});
+  const slots=Math.floor((H-14)/14);
+  for(const sd of[1,-1]){let g=labs.filter(l=>l.side===sd);if(g.length>slots)g=g.sort((p,q)=>q.c[3]-p.c[3]).slice(0,slots);
+    g.sort((p,q)=>p.y-q.y);let last=-1e9;for(const l of g){l.ly=Math.max(l.y,last+14,9);last=l.ly}
+    const over=g.length?g[g.length-1].ly-(H-6):0;if(over>0){g.forEach(l=>l.ly-=over);for(let i=0;i<g.length;i++)g[i].ly=Math.max(g[i].ly,9+i*14)}
     for(const l of g){const ax=cx+(R1+2)*Math.sin(l.mid),ay=cy-(R1+2)*Math.cos(l.mid),ex=cx+sd*(R1+18),tx=cx+sd*(R1+22);
-      h+=`<polyline points="${ax.toFixed(1)},${ay.toFixed(1)} ${ex.toFixed(1)},${l.ly.toFixed(1)} ${(ex+sd*3).toFixed(1)},${l.ly.toFixed(1)}" fill="none" stroke="${l.col}" stroke-width="1"/><text x="${tx.toFixed(1)}" y="${(l.ly+3.5).toFixed(1)}" text-anchor="${sd>0?"start":"end"}" class="sw-lab${st.hi===l.c[0]?" on":""}" data-c="${l.c[0]}">${esc(SHORT[l.c[0]]||l.c[1])}</text>`}}
+      h+=`<polyline points="${ax.toFixed(1)},${ay.toFixed(1)} ${ex.toFixed(1)},${l.ly.toFixed(1)} ${(ex+sd*3).toFixed(1)},${l.ly.toFixed(1)}" fill="none" stroke="${l.c[2]}" stroke-width="1"/><text x="${tx.toFixed(1)}" y="${(l.ly+3.5).toFixed(1)}" text-anchor="${sd>0?"start":"end"}" class="sw-lab${st.hi===l.c[0]?" on":""}" data-c="${l.c[0]}">${esc(SHORT[l.c[0]]||l.c[1])}</text>`}}
   const sel=L.find(c=>c[0]===st.hi);
-  h+=sel?`<text x="${cx}" y="${cy-4}" text-anchor="middle" class="sw-p2">${sel[3].toFixed(2)}%</text><text x="${cx}" y="${cy+13}" text-anchor="middle" class="sw-n">of Nifty 50</text>`
-        :`<text x="${cx}" y="${cy-4}" text-anchor="middle" class="sw-p2" fill="${col(k)}">${f1(tot)}%</text><text x="${cx}" y="${cy+13}" text-anchor="middle" class="sw-n">${L.length} ${L.length===1?"company":"companies"}</text>`;
-  return{svg:`<svg class="sw-cpie" viewBox="-40 0 440 300" role="img" aria-label="${esc(nm(k))} companies">${h}</svg>`,L,tot}}
-function coDraw(el){const k=st.co,{svg,L,tot}=coPie(k);
+  h+=sel?`<text x="${cx}" y="${cy-4}" text-anchor="middle" class="sw-p2">${sel[3].toFixed(2)}%</text><text x="${cx}" y="${cy+13}" text-anchor="middle" class="sw-n">${esc(sub)}</text>`
+        :`<text x="${cx}" y="${cy-4}" text-anchor="middle" class="sw-p2">${cTop}</text><text x="${cx}" y="${cy+13}" text-anchor="middle" class="sw-n">${esc(cSub)}</text>`;
+  return`<svg class="sw-cpie" viewBox="-40 0 440 ${H}" role="img" aria-label="${esc(aria)}">${h}</svg>`}
+const N50NOTE=`Weights at the 24 Dec 2026 close, worked out from each company's weight on 19 Aug 2026 (an index fund's published list) and its NSE closing prices since. BSE joined and Wipro left on 30 Sep 2026. Checked against NSE's 30 Nov 2026 factsheet: each top-10 company within 0.1 points. Source: <a href="https://www.niftyindices.com/Factsheet/Ind_Nifty50.pdf" target="_blank" rel="noopener">NSE Nifty 50 factsheet</a>.`;
+function coDraw(el){const k=st.co,L=CO.filter(c=>c[2]===k).sort((a,b)=>b[3]-a[3]).map((c,i)=>[c[0],c[1],CCOL[i%CCOL.length],c[3]]),tot=L.reduce((s,c)=>s+c[3],0);
   el.innerHTML=`<div class="row between"><button class="chip sw-back" aria-label="Back to all sectors">‹ All sectors</button><span class="sub">${Y[LAST].d}</span></div>
 <div class="sw-cht"><i style="background:${col(k)}"></i><b>${esc(nm(k))}</b><span>${f1(tot)}% of Nifty 50</span></div>
-<div class="sw-top">${svg}</div>
+<div class="sw-top">${cPie(L,f1(tot)+"%",`${L.length} ${L.length===1?"company":"companies"}`,nm(k)+" companies",0.5,"of Nifty 50")}</div>
 <div class="sub sw-tip">Tap a slice or a name to see that company. Names show for companies over 0.5% of the Nifty 50.</div>
-<div class="sw-list"><div class="sub sw-vs">of Nifty 50 · of sector</div>${L.map((c,i)=>`<button class="sw-r${st.hi===c[0]?" on":""}" data-c="${c[0]}"><i style="background:${CCOL[i%CCOL.length]}"></i><span class="sw-nm">${esc(c[1])}</span><b>${c[3].toFixed(2)}%</b><span class="sw-d">${f1(c[3]/tot*100)}%</span></button>`).join("")}</div>
-<div class="sub sw-note">Weights at the 24 Dec 2026 close, worked out from each company's weight on 19 Aug 2026 (an index fund's published list) and its NSE closing prices since. BSE joined and Wipro left on 30 Sep 2026. Checked against NSE's 30 Nov 2026 factsheet: each top-10 company within 0.1 points. Source: <a href="https://www.niftyindices.com/Factsheet/Ind_Nifty50.pdf" target="_blank" rel="noopener">NSE Nifty 50 factsheet</a>.</div>`}
-function draw(){const el=document.getElementById("sw");if(!el)return;if(st.co){coDraw(el);return}const S=Y[st.i],P=st.i>0?Y[st.i-1]:null;
-  el.innerHTML=`<div class="row between"><h2>Sector weights</h2><span class="sub">Nifty 50 · NSE</span></div>
+<div class="sw-list"><div class="sub sw-vs">of Nifty 50 · of sector</div>${L.map(c=>`<button class="sw-r${st.hi===c[0]?" on":""}" data-c="${c[0]}"><i style="background:${c[2]}"></i><span class="sw-nm">${esc(c[1])}</span><b>${c[3].toFixed(2)}%</b><span class="sw-d">${f1(c[3]/tot*100)}%</span></button>`).join("")}</div>
+<div class="sub sw-note">${N50NOTE}</div>`}
+/* Dec 27 (user: "give me the current pie chart only, and with the button there, if I press there, then it opens on the historical pie
+   chart ... We also want a pie chart of the Nifty 50, the Bank Nifty, Nifty 500 ... mid cap, small cap"): the page opens on today's pie;
+   History opens the timeline; the chips switch between the sector pie and each index's companies. */
+const IX=[["sec","Sectors"],["n50","Nifty 50"]];
+function ixHead(){return`<div class="sw-head"><div class="chips sw-ix" role="tablist">${IX.map(([k,n])=>`<button class="chip${st.ix===k?" on":""}" data-ix="${k}" role="tab" aria-selected="${st.ix===k}">${n}</button>`).join("")}</div><button class="chip sw-hist" aria-label="Sector weights over the years">History ›</button></div>`}
+function n50Draw(el){// every Nifty 50 company, grouped by sector, each in its sector's colour
+  const so=order(Y[LAST].w),L=CO.slice().sort((a,b)=>so.indexOf(a[2])-so.indexOf(b[2])||b[3]-a[3]).map(c=>[c[0],c[1],col(c[2]),c[3]]);
+  const sorted=CO.slice().sort((a,b)=>b[3]-a[3]);
+  el.innerHTML=`${ixHead()}<div class="row between sw-t"><b>Nifty 50 companies</b><span class="sub">${Y[LAST].d}</span></div>
+<div class="sw-top">${cPie(L,"50","companies","Nifty 50 companies",0.5,"of Nifty 50")}</div>
+<div class="sub sw-tip">Slices are grouped by sector, in the sector's colour, with names where there is room. Tap a slice or a name to see that company.</div>
+<div class="sw-list"><div class="sub sw-vs">of Nifty 50</div>${sorted.map(c=>`<button class="sw-r${st.hi===c[0]?" on":""}" data-c="${c[0]}"><i style="background:${col(c[2])}"></i><span class="sw-nm">${esc(c[1])}<small class="sw-sec">${esc(nm(c[2]))}</small></span><b>${c[3].toFixed(2)}%</b></button>`).join("")}</div>
+<div class="sub sw-note">${N50NOTE}</div>`}
+function nowDraw(el){st.i=LAST;const P=Y[LAST-1];
+  el.innerHTML=`${ixHead()}<div class="row between sw-t"><b>Sector weights</b><span class="sub">Nifty 50 · ${Y[LAST].d}</span></div>
+<div class="sw-top">${pie()}</div>
+<div class="sub sw-tip">Tap a sector to see its companies. History shows how the weights changed since 1995.</div>
+<div class="sw-list"><div class="sub sw-vs">Change since ${P.d}</div>${list()}</div>
+<div class="sub sw-note">${esc(note())}</div>`}
+function histDraw(el){const S=Y[st.i],P=st.i>0?Y[st.i-1]:null;
+  el.innerHTML=`<div class="row between"><button class="chip sw-cur" aria-label="Back to today's pie">‹ Current</button><span class="sub">Sector weights · Nifty 50 · NSE</span></div>
 <div class="sw-top">${pie()}</div>
 <div class="sw-yr"><button class="chip sw-st" data-s="-1" aria-label="Earlier year" ${st.i?"":"disabled"}>‹</button><b>${S.d}</b><button class="chip sw-st" data-s="1" aria-label="Later year" ${st.i<Y.length-1?"":"disabled"}>›</button></div>
 ${bar()}
-<div class="sub sw-tip">Swipe along the bar to move through the years. NSE has figures for ${Y.map(x=>x.y).join(", ")}.${st.i===LAST?" Tap a sector to see its companies.":" Company pies are for the latest year."}</div>
+<div class="sub sw-tip">Swipe along the bar to move through the years. NSE has figures for ${Y.map(x=>x.y).join(", ")}. Tap a sector to light it up across the years.</div>
 <div class="sw-list">${P?`<div class="sub sw-vs">Change since ${P.y}</div>`:""}${list()}</div>
 <div class="sub sw-note">${esc(note())} Source: <a href="${SRC}" target="_blank" rel="noopener">NSE Indices, Nifty 50 white papers</a>.</div>`}
+function draw(){const el=document.getElementById("sw");if(!el)return;
+  if(st.mode==="hist")return histDraw(el);if(st.co)return coDraw(el);if(st.ix==="n50")return n50Draw(el);nowDraw(el)}
 function pick(i){i=Math.max(0,Math.min(Y.length-1,i));if(i!==st.i){st.i=i;draw();try{navigator.vibrate&&navigator.vibrate(5)}catch(e){}}}
 function yearAt(b,cx){const r=b.getBoundingClientRect(),vb=b.viewBox.baseVal,x=vb.x+(cx-r.left)/r.width*vb.width,y=Y0+x/10-.5;
   let best=0;Y.forEach((S,i)=>{if(Math.abs(S.y-y)<Math.abs(Y[best].y-y))best=i});return best}
 function bind(){const el=document.getElementById("sw");if(!el||el._b)return;el._b=1;
   el.addEventListener("click",e=>{const s=e.target.closest(".sw-st");if(s){pick(st.i+ +s.dataset.s);return}
     if(e.target.closest(".sw-back")){st.co=null;st.hi=null;draw();el.scrollIntoView({block:"start"});return}
+    if(e.target.closest(".sw-hist")){st.mode="hist";st.i=LAST;st.hi=null;st.co=null;draw();el.scrollIntoView({block:"start"});return}
+    if(e.target.closest(".sw-cur")){st.mode="now";st.i=LAST;st.hi=null;draw();el.scrollIntoView({block:"start"});return}
+    const x=e.target.closest("[data-ix]");if(x){st.ix=x.dataset.ix;st.hi=null;st.co=null;draw();return}
     const c=e.target.closest("[data-c]");if(c){st.hi=st.hi===c.dataset.c?null:c.dataset.c;draw();return}
     const r=e.target.closest("[data-k]");if(r){const k=r.dataset.k;
-      if(st.i===LAST&&CO.some(x=>x[2]===k)){st.co=k;st.hi=null;draw();el.scrollIntoView({block:"start"});return}
+      if(st.mode!=="hist"&&CO.some(x=>x[2]===k)){st.co=k;st.hi=null;draw();el.scrollIntoView({block:"start"});return}
       st.hi=st.hi===k?null:k;draw()}});
   let drag=false;
   el.addEventListener("pointerdown",e=>{const b=e.target.closest("#sw-bar");if(!b)return;drag=true;try{b.setPointerCapture(e.pointerId)}catch(x){}pick(yearAt(b,e.clientX))});

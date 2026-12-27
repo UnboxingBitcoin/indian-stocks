@@ -1002,3 +1002,10 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
 .sw-p2{font:700 22px "Space Grotesk",system-ui,sans-serif;fill:var(--ink)}
 .sw-back{font-size:13px}
 .sw-cht{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:16px}.sw-cht i{width:14px;height:14px;border-radius:4px}.sw-cht span{color:var(--muted);font-size:13px}
+
+/* Sectors: current pie first, History, index chips (Dec 27) */
+.sw-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sw-ix{gap:6px}
+.sw-hist{font-size:13px;white-space:nowrap}
+.sw-t{margin-top:12px;align-items:baseline}.sw-t b{font-size:16px}
+.sw-sec{display:block;font-size:11px;color:var(--muted);font-weight:500}
