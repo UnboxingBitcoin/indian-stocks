@@ -31,7 +31,7 @@
     </div>
   </div>
   <div id="msg"></div>
-  <div class="chips mk-seg" id="mk-seg" role="tablist" aria-label="Markets" hidden><button class="chip" data-v="watch">Watchlist</button><button class="chip" data-v="scan">Cubes</button></div>
+  <div class="chips mk-seg" id="mk-seg" role="tablist" aria-label="Markets" hidden><button class="chip" data-v="watch">Watchlist</button><button class="chip" data-v="scan">Cubes</button><button class="chip" data-v="sectors">Sectors</button></div>
 
   <!-- Indices -->
   <section class="view on" id="v-indices">
@@ -105,6 +105,10 @@
     <div class="section"><div class="row between"><h2 id="scan-title">Results</h2><span class="sub" id="scan-count"></span></div><div id="scan-list"></div></div>
   </section>
 
+
+  <section class="view" id="v-sectors">
+    <div class="section sw" id="sw"><div class="empty">Loading…</div></div>
+  </section>
 
   <!-- More -->
   <section class="view" id="v-more">
@@ -417,13 +421,13 @@ $("#sheet-bg").onclick=e=>{if(e.target.id==="sheet-bg")closeSheet()};
 /* ---------- nav & theme ---------- */
 /* Dec 26: five buttons, as on Crypto Gann: Indices (with the Time sections), Chart, Markets (Watchlist, Cubes), News, More.
    Markets opens on the last of its pages used. */
-const MK=["watch","scan"];
+const MK=["watch","scan","sectors"];// Dec 27: Sectors (pie chart of Nifty 50 sector weights and a 30-year bar, sectors.js)
 function go(v){const top=MK.includes(v)?"markets":v;
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===top));
   document.querySelectorAll("#mk-seg button").forEach(x=>{x.classList.toggle("on",x.dataset.v===v);x.setAttribute("aria-selected",x.dataset.v===v)});
   $("#mk-seg").hidden=top!=="markets";if(top==="markets")try{localStorage.setItem("ig-mk",v)}catch(e){}
   document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));document.body.dataset.v=v;window.scrollTo(0,0);
-  if(window.chartView)chartView(v);if(v==="news")newsLoad()}
+  if(window.chartView)chartView(v);if(v==="news")newsLoad();if(v==="sectors"&&window.secRender)secRender()}
 document.querySelectorAll("#mk-seg button").forEach(b=>b.addEventListener("click",()=>go(b.dataset.v)));
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   if(b.dataset.v==="indices"&&st.sel){st.sel=null;$("#idx-detail").style.display="none";$("#idx-home").style.display="block"}
@@ -473,5 +477,6 @@ Promise.all([load(),loadLive()]).then(loadNightly);setInterval(()=>{if(!document
 <script src="vendor/nostr-tools.js?v=1"></script>
 <script src="nostr-sync.js?v=5"></script>
 <script src="alerts.js?v=3"></script>
+<script src="sectors.js?v=1"></script>
 </body>
 </html>
