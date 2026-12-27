@@ -1,0 +1,36 @@
+name: Index weights
+# Company weights for the Sectors page (Nifty Bank, 500, Midcap 150, Smallcap 250): free float from each company's promoter
+# holding x last close. Saturday mornings, and by hand. Never fails: if too little data comes back, the last good file stays.
+on:
+  schedule:
+    - cron: "30 3 * * 6"    # 09:00 IST Saturday, after the week's last close
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/index_weights.py", ".github/workflows/index-weights.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: index-weights
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q yfinance || true
+      - run: python scripts/index_weights.py out || true
+      - name: Publish to the weights branch (overwritten each run)
+        run: |
+          if [ ! -f out/weights.json ]; then echo "no new weights; keeping the last good file"; exit 0; fi
+          cd out
+          git init -q -b weights
+          git config user.name "gann-bot"
+          git config user.email "gann-bot@users.noreply.github.com"
+          git add weights.json
+          git commit -qm "Index weights $(date -u +%F)"
+          git push -fq "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" weights || echo "push failed; keeping the last good file"
