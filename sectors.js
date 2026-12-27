@@ -12,7 +12,8 @@ const SEC=[// key, name, colour
   ["fmcg","FMCG","#2e7d32"],["auto","Automobile","#00897b"],["met","Metals & Mining","#6d4c41"],["hc","Healthcare","#d81b60"],
   ["con","Construction","#f9a825"],["tel","Telecom","#00acc1"],["cd","Consumer Durables","#7cb342"],["pow","Power","#ff7043"],
   ["cs","Consumer Services","#5c6bc0"],["svc","Services","#90a4ae"],["cap","Capital Goods","#546e7a"],["cm","Construction Materials","#a1887f"],
-  ["chem","Chemicals","#c0ca33"],["med","Media","#ec407a"],["tex","Textiles","#ab47bc"]];
+  ["chem","Chemicals","#c0ca33"],["med","Media","#ec407a"],["tex","Textiles","#ab47bc"],
+  ["rlt","Realty","#e53935"],["div","Diversified","#9e9d24"],["for","Forest Materials","#558b2f"],["oth","Other","#bdbdbd"]];
 const K=SEC.map(s=>s[0]);
 const row=a=>Object.fromEntries(K.map((k,i)=>[k,a[i]||0]));
 //                fin   it    oil   fmcg  auto  met   hc   con  tel  cd   pow  cs   svc  cap  cm   chem med  tex
@@ -121,20 +122,28 @@ function note(){const S=Y[st.i];const a=[`Nifty 50, ${S.d}. ${S.full?"Full marke
 const SHORT={SBIN:"SBI",KOTAKBANK:"Kotak Bank",SHRIRAMFIN:"Shriram Fin.",RELIANCE:"Reliance",LT:"L&T",BHARTIARTL:"Airtel",HINDUNILVR:"HUL",
   MARUTI:"Maruti",APOLLOHOSP:"Apollo Hosp.",MAXHEALTH:"Max Health",ADANIENT:"Adani Ent.",INDIGO:"IndiGo",ULTRACEMCO:"UltraTech",
   TATACONSUM:"Tata Consumer",TMPV:"Tata Motors PV",HCLTECH:"HCL Tech",EICHERMOT:"Eicher",NESTLEIND:"Nestle",ETERNAL:"Eternal",HDFCBANK:"HDFC Bank",
-  BEL:"BEL",SUNPHARMA:"Sun Pharma",ADANIPORTS:"Adani Ports",POWERGRID:"Power Grid",INFY:"Infosys",DRREDDY:"Dr Reddy's",BAJFINANCE:"Bajaj Finance",TATASTEEL:"Tata Steel",ASIANPAINT:"Asian Paints",TECHM:"Tech Mahindra","M&M":"M&M"};
+  BEL:"BEL",SUNPHARMA:"Sun Pharma",ADANIPORTS:"Adani Ports",POWERGRID:"Power Grid",INFY:"Infosys",DRREDDY:"Dr Reddy's",BAJFINANCE:"Bajaj Finance",TATASTEEL:"Tata Steel",ASIANPAINT:"Asian Paints",TECHM:"Tech Mahindra","M&M":"M&M",
+  ICICIBANK:"ICICI Bank",AXISBANK:"Axis Bank",FEDERALBNK:"Federal Bank",INDUSINDBK:"IndusInd",IDFCFIRSTB:"IDFC First",AUBANK:"AU Bank",
+  BANKBARODA:"BoB",PNB:"PNB",CANBK:"Canara Bank",UNIONBANK:"Union Bank",YESBANK:"Yes Bank",ITC:"ITC",MCX:"MCX",PAYTM:"Paytm",
+  ICICIAMC:"ICICI AMC",ICICIGI:"ICICI Lombard",GROWW:"Groww",MEESHO:"Meesho",LENSKART:"Lenskart",INDHOTEL:"Indian Hotels",
+  LAURUSLABS:"Laurus Labs",COFORGE:"Coforge",PERSISTENT:"Persistent",HEROMOTOCO:"Hero Moto",BHEL:"BHEL",NAVINFLUOR:"Navin Fluorine",
+  SONACOMS:"Sona BLW",ATHERENERG:"Ather",WELCORP:"Welspun Corp",SAILIFE:"Sai Life",KARURVYSYA:"Karur Vysya",CDSL:"CDSL",
+  DELHIVERY:"Delhivery",GLAND:"Gland",RBLBANK:"RBL Bank",CUPID:"Cupid"};
 const CCOL=["#1565c0","#ef6c00","#2e7d32","#8e24aa","#00897b","#d81b60","#f9a825","#6d4c41","#00acc1","#5c6bc0","#7cb342","#ff7043","#546e7a","#ab47bc"];
 /* one pie of companies: L = [[symbol, name, colour, weight]]; every company over `min`% is named beside its slice, and when one side runs
    out of room the biggest companies keep their names */
-function cPie(L,cTop,cSub,aria,min,sub){const tot=L.reduce((s,c)=>s+c[3],0),big=L.length>16,H=big?440:300,cx=180,cy=H/2,R1=big?122:92,R0=Math.round(R1*.52);let a=0,h="",labs=[];
+const lab=(sym,n)=>{if(SHORT[sym])return SHORT[sym];let t=String(n).replace(/\s+(Ltd\.?|Limited)$/i,"").replace(/\s+(Co\.|Company)$/i,"").replace(/\s+\(India\)$/i,"");return t.length>11?t.slice(0,10).trim()+"…":t};
+function cPie(L,cTop,cSub,aria,min,sub,maxLab){const tot=L.reduce((s,c)=>s+c[3],0),big=L.length>16,H=big?440:300,cx=180,cy=H/2,R1=big?122:92,R0=Math.round(R1*.52);let a=0,h="",labs=[];
   L.forEach(c=>{const a1=a+c[3]/tot*Math.PI*2,on=st.hi===c[0],mid=(a+a1)/2,dx=on?5*Math.sin(mid):0,dy=on?-5*Math.cos(mid):0;
     h+=`<path d="${arc(cx+dx,cy+dy,R0,on?R1+5:R1,a,a1)}" fill="${c[2]}" data-c="${c[0]}" opacity="${st.hi&&!on?.45:1}" stroke="var(--card)" stroke-width="${big?.8:1.2}"><title>${esc(c[1])} ${c[3].toFixed(2)}%</title></path>`;
     if(c[3]>=min)labs.push({c,mid,side:Math.sin(mid)>=0?1:-1,y:cy-(R1+10)*Math.cos(mid)});a=a1});
+  if(maxLab&&labs.length>maxLab)labs=labs.sort((p,q)=>q.c[3]-p.c[3]).slice(0,maxLab);
   const slots=Math.floor((H-14)/14);
   for(const sd of[1,-1]){let g=labs.filter(l=>l.side===sd);if(g.length>slots)g=g.sort((p,q)=>q.c[3]-p.c[3]).slice(0,slots);
     g.sort((p,q)=>p.y-q.y);let last=-1e9;for(const l of g){l.ly=Math.max(l.y,last+14,9);last=l.ly}
     const over=g.length?g[g.length-1].ly-(H-6):0;if(over>0){g.forEach(l=>l.ly-=over);for(let i=0;i<g.length;i++)g[i].ly=Math.max(g[i].ly,9+i*14)}
     for(const l of g){const ax=cx+(R1+2)*Math.sin(l.mid),ay=cy-(R1+2)*Math.cos(l.mid),ex=cx+sd*(R1+18),tx=cx+sd*(R1+22);
-      h+=`<polyline points="${ax.toFixed(1)},${ay.toFixed(1)} ${ex.toFixed(1)},${l.ly.toFixed(1)} ${(ex+sd*3).toFixed(1)},${l.ly.toFixed(1)}" fill="none" stroke="${l.c[2]}" stroke-width="1"/><text x="${tx.toFixed(1)}" y="${(l.ly+3.5).toFixed(1)}" text-anchor="${sd>0?"start":"end"}" class="sw-lab${st.hi===l.c[0]?" on":""}" data-c="${l.c[0]}">${esc(SHORT[l.c[0]]||l.c[1])}</text>`}}
+      h+=`<polyline points="${ax.toFixed(1)},${ay.toFixed(1)} ${ex.toFixed(1)},${l.ly.toFixed(1)} ${(ex+sd*3).toFixed(1)},${l.ly.toFixed(1)}" fill="none" stroke="${l.c[2]}" stroke-width="1"/><text x="${tx.toFixed(1)}" y="${(l.ly+3.5).toFixed(1)}" text-anchor="${sd>0?"start":"end"}" class="sw-lab${st.hi===l.c[0]?" on":""}" data-c="${l.c[0]}">${esc(lab(l.c[0],l.c[1]))}</text>`}}
   const sel=L.find(c=>c[0]===st.hi);
   h+=sel?`<text x="${cx}" y="${cy-4}" text-anchor="middle" class="sw-p2">${sel[3].toFixed(2)}%</text><text x="${cx}" y="${cy+13}" text-anchor="middle" class="sw-n">${esc(sub)}</text>`
         :`<text x="${cx}" y="${cy-4}" text-anchor="middle" class="sw-p2">${cTop}</text><text x="${cx}" y="${cy+13}" text-anchor="middle" class="sw-n">${esc(cSub)}</text>`;
@@ -150,7 +159,40 @@ function coDraw(el){const k=st.co,L=CO.filter(c=>c[2]===k).sort((a,b)=>b[3]-a[3]
 /* Dec 27 (user: "give me the current pie chart only, and with the button there, if I press there, then it opens on the historical pie
    chart ... We also want a pie chart of the Nifty 50, the Bank Nifty, Nifty 500 ... mid cap, small cap"): the page opens on today's pie;
    History opens the timeline; the chips switch between the sector pie and each index's companies. */
-const IX=[["sec","Sectors"],["n50","Nifty 50"]];
+const IX=[["sec","Sectors"],["n50","Nifty 50"],["bank","Bank"],["n500","Nifty 500"],["mid150","Midcap 150"],["sml250","Smallcap 250"]];
+/* Dec 27 (user chose "Use the filings"): Nifty Bank, 500, Midcap 150 and Smallcap 250 come from the weekly Index weights job
+   (scripts/index_weights.py → weights.json on the weights branch): each company's free float (shares outside the promoter holding in
+   its latest shareholding filing, via Yahoo Finance) times its last close. An estimate; VAL says how close it came to NSE's factsheet. */
+const WURL="https://raw.githubusercontent.com/UnboxingBitcoin/indian-stocks/weights/weights.json";
+let W=null,wErr=false,wBusy=false;
+function wLoad(){if(W||wBusy)return;wBusy=true;wErr=false;
+  fetch(WURL,{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{W=j}).catch(()=>{wErr=true}).finally(()=>{wBusy=false;if(st.ix!=="sec"&&st.ix!=="n50")draw()})}
+const IND={"financial services":"fin","information technology":"it","oil gas & consumable fuels":"oil","fast moving consumer goods":"fmcg",
+  "automobile and auto components":"auto","metals & mining":"met","healthcare":"hc","construction":"con","telecommunication":"tel",
+  "consumer durables":"cd","power":"pow","consumer services":"cs","services":"svc","capital goods":"cap","construction materials":"cm",
+  "chemicals":"chem","media entertainment & publication":"med","textiles":"tex","realty":"rlt","diversified":"div","forest materials":"for"};
+const secOf=ind=>IND[String(ind||"").toLowerCase().trim()]||"oth";
+const VAL={// how close the 24 Dec 2026 estimate came to NSE's own factsheets of 30 Nov 2026 (prices moved in between)
+  bank:`Checked against <a href="https://www.niftyindices.com/Factsheet/ind_nifty_bank.pdf" target="_blank" rel="noopener">NSE's 30 Nov 2026 factsheet</a>: the same top 10 banks, each within 1.3 points (0.6 on average).`,
+  n500:`Checked against <a href="https://www.niftyindices.com/Factsheet/ind_nifty_500.pdf" target="_blank" rel="noopener">NSE's 30 Nov 2026 factsheet</a>: the same top 10 companies, each within 0.35 points (0.14 on average).`,
+  mid150:`Checked against <a href="https://www.niftyindices.com/Factsheet/ind_nifty_midcap_150.pdf" target="_blank" rel="noopener">NSE's 30 Nov 2026 factsheet</a>: 9 of NSE's top 10 are in this top 10, each within 0.55 points (0.2 on average).`,
+  sml250:`Checked against <a href="https://www.niftyindices.com/Factsheet/ind_nifty_smallcap_250.pdf" target="_blank" rel="noopener">NSE's 30 Nov 2026 factsheet</a>: 9 of NSE's top 10 are in this top 10, each within 0.4 points (0.18 on average).`};
+const fd=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||"");return m?`${+m[3]} ${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[m[2]-1]} ${m[1]}`:d||""};
+function wDraw(el,k){const nmI=(IX.find(x=>x[0]===k)||[])[1];
+  if(!W){if(!wErr)wLoad();el.innerHTML=`${ixHead()}<div class="sub sw-tip">${wErr?`Couldn't load the company weights just now. <button class="chip sw-retry">Try again</button>`:"Loading the company weights…"}</div>`;return}
+  const D=W.idx&&W.idx[k];
+  if(!D){el.innerHTML=`${ixHead()}<div class="sub sw-tip">The ${esc(nmI)} weights aren't ready yet. They're worked out every Saturday.</div>`;return}
+  const R=D.rows.map(r=>({s:r[0],n:r[1],k:secOf(r[2]),w:r[3]})),bank=k==="bank";
+  const sw={};R.forEach(r=>{sw[r.k]=(sw[r.k]||0)+r.w});const so=Object.keys(sw).sort((a,b)=>sw[b]-sw[a]);
+  const L=bank?R.map((r,i)=>[r.s,r.n,CCOL[i%CCOL.length],r.w]):R.slice().sort((a,b)=>so.indexOf(a.k)-so.indexOf(b.k)||b.w-a.w).map(r=>[r.s,r.n,col(r.k),r.w]);
+  const cmap=Object.fromEntries(L.map(c=>[c[0],c[2]])),show=st.all?R:R.slice(0,30),day=fd(W.asof);
+  el.innerHTML=`${ixHead()}<div class="row between sw-t"><b>${esc(D.name)} companies</b><span class="sub">${esc(day)} · estimate</span></div>
+<div class="sw-top">${cPie(L,String(R.length),"companies",D.name+" companies",bank?0.5:0.8,"of "+D.name,bank?0:20)}</div>
+<div class="sub sw-tip">${bank?"":"Slices are grouped by sector, in the sector's colour, with names where there is room. "}Tap a slice or a name to see that company.</div>
+${bank?"":`<div class="sw-list"><div class="sub sw-vs">Sectors</div>${so.map(s=>`<div class="sw-r sw-rs"><i style="background:${col(s)}"></i><span class="sw-nm">${esc(nm(s))}</span><b>${f1(sw[s])}%</b></div>`).join("")}</div>`}
+<div class="sw-list"><div class="sub sw-vs">of ${esc(D.name)}</div>${show.map(r=>`<button class="sw-r${st.hi===r.s?" on":""}" data-c="${esc(r.s)}"><i style="background:${cmap[r.s]}"></i><span class="sw-nm">${esc(r.n)}${bank?"":`<small class="sw-sec">${esc(nm(r.k))}</small>`}</span><b>${r.w.toFixed(2)}%</b></button>`).join("")}
+${R.length>30?`<button class="chip sw-all">${st.all?"Show the top 30":`Show all ${R.length}`}</button>`:""}</div>
+<div class="sub sw-note">An estimate at the ${esc(day)} close. Each company's weight is its free float (the shares outside the promoter holding in its latest quarterly shareholding filing, read through Yahoo Finance) times its closing price.${bank?" As NSE has done since December 2025, the largest bank is capped at 19%, the second at 14% and every other bank at 10%.":""} NSE also leaves out some other locked-in shares and rounds its factors, so the figures can differ a little from NSE's.${VAL[k]?" "+VAL[k]:""}${D.missing&&D.missing.length?` No data for ${D.missing.length} of ${D.n} companies, left out: ${esc(D.missing.join(", "))}.`:""} Updated every Saturday.</div>`}
 function ixHead(){return`<div class="sw-head"><div class="chips sw-ix" role="tablist">${IX.map(([k,n])=>`<button class="chip${st.ix===k?" on":""}" data-ix="${k}" role="tab" aria-selected="${st.ix===k}">${n}</button>`).join("")}</div><button class="chip sw-hist" aria-label="Sector weights over the years">History ›</button></div>`}
 function n50Draw(el){// every Nifty 50 company, grouped by sector, each in its sector's colour
   const so=order(Y[LAST].w),L=CO.slice().sort((a,b)=>so.indexOf(a[2])-so.indexOf(b[2])||b[3]-a[3]).map(c=>[c[0],c[1],col(c[2]),c[3]]);
@@ -175,7 +217,7 @@ ${bar()}
 <div class="sw-list">${P?`<div class="sub sw-vs">Change since ${P.y}</div>`:""}${list()}</div>
 <div class="sub sw-note">${esc(note())} Source: <a href="${SRC}" target="_blank" rel="noopener">NSE Indices, Nifty 50 white papers</a>.</div>`}
 function draw(){const el=document.getElementById("sw");if(!el)return;
-  if(st.mode==="hist")return histDraw(el);if(st.co)return coDraw(el);if(st.ix==="n50")return n50Draw(el);nowDraw(el)}
+  if(st.mode==="hist")return histDraw(el);if(st.co)return coDraw(el);if(st.ix==="n50")return n50Draw(el);if(st.ix!=="sec")return wDraw(el,st.ix);nowDraw(el)}
 function pick(i){i=Math.max(0,Math.min(Y.length-1,i));if(i!==st.i){st.i=i;draw();try{navigator.vibrate&&navigator.vibrate(5)}catch(e){}}}
 function yearAt(b,cx){const r=b.getBoundingClientRect(),vb=b.viewBox.baseVal,x=vb.x+(cx-r.left)/r.width*vb.width,y=Y0+x/10-.5;
   let best=0;Y.forEach((S,i)=>{if(Math.abs(S.y-y)<Math.abs(Y[best].y-y))best=i});return best}
@@ -184,7 +226,9 @@ function bind(){const el=document.getElementById("sw");if(!el||el._b)return;el._
     if(e.target.closest(".sw-back")){st.co=null;st.hi=null;draw();el.scrollIntoView({block:"start"});return}
     if(e.target.closest(".sw-hist")){st.mode="hist";st.i=LAST;st.hi=null;st.co=null;draw();el.scrollIntoView({block:"start"});return}
     if(e.target.closest(".sw-cur")){st.mode="now";st.i=LAST;st.hi=null;draw();el.scrollIntoView({block:"start"});return}
-    const x=e.target.closest("[data-ix]");if(x){st.ix=x.dataset.ix;st.hi=null;st.co=null;draw();return}
+    const x=e.target.closest("[data-ix]");if(x){st.ix=x.dataset.ix;st.hi=null;st.co=null;st.all=false;draw();return}
+    if(e.target.closest(".sw-all")){st.all=!st.all;draw();return}
+    if(e.target.closest(".sw-retry")){wErr=false;draw();return}
     const c=e.target.closest("[data-c]");if(c){st.hi=st.hi===c.dataset.c?null:c.dataset.c;draw();return}
     const r=e.target.closest("[data-k]");if(r){const k=r.dataset.k;
       if(st.mode!=="hist"&&CO.some(x=>x[2]===k)){st.co=k;st.hi=null;draw();el.scrollIntoView({block:"start"});return}
