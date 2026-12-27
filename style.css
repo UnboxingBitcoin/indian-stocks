@@ -994,3 +994,11 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
 .sw-d{font:600 11px "Space Mono",monospace;min-width:44px;text-align:right}
 .sw-d.up{color:var(--up,#00875a)}.sw-d.dn{color:var(--dn,#d32f2f)}
 .sw-note{margin-top:10px;line-height:1.5}.sw-note a{color:inherit}
+
+/* Sectors: company pie (Dec 27) */
+.sw-cpie{width:min(100%,470px);height:auto;display:block}
+.sw-cpie path,.sw-lab{cursor:pointer}
+.sw-lab{font:600 10.5px "Space Grotesk",system-ui,sans-serif;fill:var(--ink)}.sw-lab.on{font-weight:800}
+.sw-p2{font:700 22px "Space Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.sw-back{font-size:13px}
+.sw-cht{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:16px}.sw-cht i{width:14px;height:14px;border-radius:4px}.sw-cht span{color:var(--muted);font-size:13px}
