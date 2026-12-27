@@ -2,7 +2,7 @@
 Dec 27, the user chose "Use the filings": each company's free float is the shares outside its promoter holding, as in its latest
 quarterly shareholding filing (read here through Yahoo Finance: heldPercentInsiders, which for Indian companies is the promoter and
 promoter group share; floatShares when that is missing), times its last close. Weight = that free-float value / the index's total.
-Nifty Bank also gets NSE's caps (one bank at most 33%, the top three at most 62%). It is an estimate: NSE also leaves out some other
+Nifty Bank also gets NSE's caps since the SEBI change of Dec 2025 (largest 19%, second 14%, every other bank 10%). It is an estimate: NSE also leaves out some other
 locked-in holdings and rounds its factors, so it won't match NSE to the decimal.
 Constituents come from NSE's official lists (niftyindices.com). Writes OUT/weights.json. Never fails the run: if too little data
 comes back, nothing is written and the page keeps the last good file.
@@ -42,6 +42,25 @@ def constituents(files):
             except Exception as e:
                 print("list failed", base + f, e, flush=True)
     return []
+
+
+def cap_rank(w, caps, rest):
+    """Nifty Bank caps by rank (largest `caps[0]`, second `caps[1]`, ...; the others `rest`); what is cut goes to the uncapped
+    stocks in proportion, again and again until none is over its cap."""
+    order = sorted(w, key=w.get, reverse=True)
+    lim = {k: (caps[i] if i < len(caps) else rest) for i, k in enumerate(order)}
+    fixed = {}
+    for _ in range(100):
+        free = [k for k in order if k not in fixed]
+        tot = sum(w[k] for k in free)
+        spare = 1 - sum(fixed.values())
+        out = {**fixed, **{k: w[k] / tot * spare for k in free}}
+        over = [k for k in free if out[k] > lim[k] + 1e-12]
+        if not over:
+            return out
+        for k in over:
+            fixed[k] = lim[k]
+    return out
 
 
 def cap(w, one=None, top3=None):
@@ -124,7 +143,7 @@ def main():
     y = yahoo(syms)
     days = sorted(v["day"] for v in y.values() if v.get("day"))
     asof = days[len(days) // 2] if days else dt.date.today().isoformat()
-    res = {"asof": asof, "made": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
+    res = {"asof": asof, "made": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
            "how": "free float = shares outside the promoter holding (latest shareholding filing, via Yahoo Finance) x last close", "idx": {}}
     for k, (name, _) in IDX.items():
         L = lists[k]
@@ -139,6 +158,8 @@ def main():
             if sh and ins is not None and 0 <= ins < 1:
                 ff = sh * (1 - ins)
                 prom[r["sym"]] = ins
+                if fl and 0 < fl < ff:  # Yahoo's float also leaves out shares still locked in after a listing
+                    ff = fl
             elif fl:
                 ff = fl
             else:
@@ -153,11 +174,12 @@ def main():
         tot = sum(val.values())
         w = {s: v / tot for s, v in val.items()}
         if k == "bank":
-            w = cap(w, 0.33, 0.62)
+            w = cap_rank(w, [0.19, 0.14], 0.10)
         by = {r["sym"]: r for r in L}
         rows = sorted(([s, by[s]["name"], by[s]["ind"], round(w[s] * 100, 3),
                         None if s not in prom else round(prom[s] * 100, 1)] for s in w), key=lambda r: -r[3])
         res["idx"][k] = {"name": name, "n": len(L), "have": len(val), "missing": [r["sym"] for r in L if r["sym"] not in val], "rows": rows}
+    res["co"] = {s: [d.get("sh"), d.get("ins"), d.get("fl"), d.get("px")] for s, d in y.items()}  # for checking by hand
     if not res["idx"]:
         print("no index had enough data; nothing written", flush=True)
         return
