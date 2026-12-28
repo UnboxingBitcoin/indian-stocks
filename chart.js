@@ -534,6 +534,7 @@ function gannLevels(inst,lo,hi){
     const K=ci===2||ci===6?4:2,e=Math.floor(Math.cbrt(last*m)+1e-9);
     for(let j=K;j>=1;j--){const n=e+1-j;if(n>=1)out.push({p:n**3/m,ci,lab:`${short[nm]} −${j}`})}
     for(let j=1;j<=K;j++){const n=e+j;out.push({p:n**3/m,ci,lab:`${short[nm]} +${j}`})}});
+  if(tier<2)return out;// Dec 28 (user: "Squares should only be visible when the tertiary cubes are there, not on the above time frame"): up to 9h only
   if(p.SQ)near(3,"Square",x=>"Sq "+x.split(" ").pop());
   if(p.S9)near(4,"Sq9 ",x=>"Sq9 "+x.split(" ").pop());
   if(p.S12)near(5,"Sq12 ",x=>"Sq12 "+x.split(" ").pop());
