@@ -518,17 +518,16 @@ const GORD=[0,1,2,6,3,4,5];
 const GSTY=[{w:2,d:[]},{w:1.5,d:[]},{w:1.2,d:[6,4]},{w:1.2,d:[2,3]},{w:1,d:[8,3,2,3]},{w:1,d:[8,3,2,3]},{w:1,d:[]}];
 const N50="NSE_INDEX|Nifty 50";
 const gOn=(p,k)=>k==="Q4"?!!(p.Q4||(p.Q4N&&S.sym&&S.sym.key===N50)):!!p[k];
-/* Dec 26: which cubes a timeframe shows ("on 1 day there is only the primary cubes will be there, also on 12 hour, and below the 12 hour
-   time frame the primary and secondary cubes will be there, and below the 4 hour time frame all the cubes will be there").
-   12h and up: primary only; 4h up to 12h: primary and secondary; under 4h: all (the fourth cube goes with the tertiary). Squares are
-   not affected. */
-const gTier=()=>{const s=(tf()||{}).sec||86400;return s>=43200?0:s>=14400?1:2};
+/* Dec 28 (user: "tertiary cubes up to 9-hour time frame ... 4th cube up to 4 hour time frame ... primary and secondary view up to
+   3-day time frame ... primary cube up to weekly time frame"): up to 4h all four; over 4h up to 9h primary, secondary and tertiary;
+   over 9h up to 3D primary and secondary; over 3D up to 1W primary only; above 1W the cubes turn off by themselves (cubeAuto). */
+const gTier=()=>{const s=(tf()||{}).sec||86400;return s<=14400?3:s<=32400?2:s<=259200?1:0};
 function gannLevels(inst,lo,hi){
   const p=instP(inst),out=[],b=CH.bars;if(!b.length)return out;const last=b[b.length-1].close;
   const r=calcLevelsSafe(last),short={Primary:"P",Secondary:"S",Tertiary:"T",Fourth:"4th"};
   const near=(ci,pre,lab)=>{for(const k in r){if(!k.startsWith(pre))continue;const v=+r[k];if(isFinite(v))out.push({p:v,ci,lab:lab(k)})}};
   const tier=gTier();
-  [["P","Primary",0,10**0],["S","Secondary",1,10],["T","Tertiary",2,100],["Q4","Fourth",6,1000]].forEach(([k,nm,ci,m])=>{if(!gOn(p,k)||Math.min(ci,2)>tier)return;
+  [["P","Primary",0,10**0],["S","Secondary",1,10],["T","Tertiary",2,100],["Q4","Fourth",6,1000]].forEach(([k,nm,ci,m])=>{if(!gOn(p,k)||(ci===6?3:ci)>tier)return;
     if(p.whole&&lo!=null){const D=(last<100?10:1)*m,a=Math.max(1,Math.ceil(Math.cbrt(lo*D)-1e-9)),z=Math.floor(Math.cbrt(hi*D)+1e-9);
       if(z-a<=70){for(let n=a;n<=z;n++)out.push({p:n**3/D,ci,lab:`${short[nm]} ${n}³`});return}}
     // near price: the 2 cubes above and the 2 below (primary, secondary), 4 and 4 for tertiary
@@ -1974,8 +1973,8 @@ async function bcFresh(g){// a kept chart is on screen: add today's newer candle
     CH.raw=withToday(CH.raw,td,t);CH.bars=built(t);drawAll();
     if(v&&v.end){const e=CH.bars.length-1+v.gap;CH.chart.timeScale().setVisibleLogicalRange({from:e-(v.lr.to-v.lr.from),to:e})}
     header();const o=BC.get(CH.key);if(o)o.at=Date.now();bcSave()}catch(e){}}
-// Dec 25: above 1D (3D, 1W, 1M...) the Gann cubes switch off by themselves and come back on 1D or lower; a manual toggle cancels the return
-function cubeAuto(){const t=allTfs().find(z=>z.k===S.tf);if(!t)return;const hi=t.sec>86400,g=S.inds.find(x=>x.id==="gann"&&!x.hide);CH.ac=1;try{if(hi&&g){removeInd(g.u);S.gannAuto=1}else if(!hi&&S.gannAuto&&!g){addInd("gann");S.gannAuto=0}}finally{CH.ac=0}}
+// Dec 25, moved to above 1W on Dec 28: above 1W (2W, 1M...) the Gann cubes switch off by themselves and come back on 1W or lower; a manual toggle cancels the return
+function cubeAuto(){const t=allTfs().find(z=>z.k===S.tf);if(!t)return;const hi=t.sec>604800,g=S.inds.find(x=>x.id==="gann"&&!x.hide);CH.ac=1;try{if(hi&&g){removeInd(g.u);S.gannAuto=1}else if(!hi&&S.gannAuto&&!g){addInd("gann");S.gannAuto=0}}finally{CH.ac=0}}
 async function reload(force){cubeAuto();
   bcSave();const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;const key=bcKey();
   CH.chart.applyOptions({timeScale:{timeVisible:tf().sec<86400}});
