@@ -184,6 +184,20 @@ async def main():
             ok(exp is None or cur == exp, f"the first symbol of the new list opens (got {cur}, want {exp})")
             await swipe(19)
             ok(await pg.evaluate(f"{G}.S.{WI_}") == i0, "swipe right goes back to the previous watchlist")
+            if SITE == "india":
+                # Dec 29: a tap on the stock wheel with a little finger movement, or near its top or bottom, opens the search and keeps the stock
+                async def vtap(dy, y_off=0):
+                    k0 = await pg.evaluate(f"{G}.S.sym.key")
+                    await T("touchStart", bb[0], bb[1] + y_off); await pg.wait_for_timeout(60)
+                    for k in range(1, 5): await T("touchMove", bb[0] + 1, bb[1] + y_off + dy * k / 4); await pg.wait_for_timeout(30)
+                    await T("touchEnd", 0, 0); await pg.wait_for_timeout(700)
+                    r = await pg.evaluate(f"[!!document.querySelector('.cg-sheet .pk-q'),{G}.S.sym.key]")
+                    await pg.evaluate(f"{G}.closeSheet&&{G}.closeSheet(true)"); await pg.wait_for_timeout(300)
+                    return [r[0], r[1] == k0]
+                vt1 = await vtap(10); vt2 = await vtap(0, -14)
+                ok(vt1 == [True, True] and vt2 == [True, True], f"shaky tap and edge tap on the stock wheel open the search, same stock (got {vt1}, {vt2})")
+                vt3 = await vtap(-48)
+                ok(vt3 == [False, False], f"a real swipe on the stock wheel still moves to the next stock (got {vt3})")
             # Cubes switch off above 1W by themselves (Dec 28; was above 1D) and come back on 1D
             cu = await pg.evaluate("(async()=>{const G=window.IG,S=G.S,w=()=>new Promise(r=>setTimeout(r,1200)),on=()=>S.inds.some(x=>x.id==='gann'&&!x.hide);G.setTf('1d');await w();if(!on()){document.querySelector('#cg-gann').click();await w()}const a=on();G.setTf('1M');await w();const b=on();G.setTf('1d');await w();const c=on();G.setTf('1M');await w();document.querySelector('#cg-gann').click();await w();document.querySelector('#cg-gann').click();await w();G.setTf('1d');await w();return[a,b,c,on()]})()")
             ok(cu[0] and not cu[1] and cu[2], f"cubes off on 1M, back on 1D (got {cu})")
