@@ -518,10 +518,9 @@ const GORD=[0,1,2,6,3,4,5];
 const GSTY=[{w:2,d:[]},{w:1.5,d:[]},{w:1.2,d:[6,4]},{w:1.2,d:[2,3]},{w:1,d:[8,3,2,3]},{w:1,d:[8,3,2,3]},{w:1,d:[]}];
 const N50="NSE_INDEX|Nifty 50";
 const gOn=(p,k)=>k==="Q4"?!!(p.Q4||(p.Q4N&&S.sym&&S.sym.key===N50)):!!p[k];
-/* Dec 28 (user: "tertiary cubes up to 9-hour time frame ... 4th cube up to 4 hour time frame ... primary and secondary view up to
-   3-day time frame ... primary cube up to weekly time frame"): up to 4h all four; over 4h up to 9h primary, secondary and tertiary;
-   over 9h up to 3D primary and secondary; over 3D up to 1W primary only; above 1W the cubes turn off by themselves (cubeAuto). */
-const gTier=()=>{const s=(tf()||{}).sec||86400;return s<=14400?3:s<=32400?2:s<=259200?1:0};
+/* Dec 29, India only (user: "Secondary cube visible upto 1D timeframe and tertiary upto 4h"): up to 4h all four cubes and the
+   squares; over 4h up to 1D primary and secondary; over 1D up to 1W primary only. */
+const gTier=()=>{const s=(tf()||{}).sec||86400;return s<=14400?3:s<=86400?1:0};
 function gannLevels(inst,lo,hi){
   const p=instP(inst),out=[],b=CH.bars;if(!b.length)return out;const last=b[b.length-1].close;
   const r=calcLevelsSafe(last),short={Primary:"P",Secondary:"S",Tertiary:"T",Fourth:"4th"};
@@ -534,7 +533,7 @@ function gannLevels(inst,lo,hi){
     const K=ci===2||ci===6?4:2,e=Math.floor(Math.cbrt(last*m)+1e-9);
     for(let j=K;j>=1;j--){const n=e+1-j;if(n>=1)out.push({p:n**3/m,ci,lab:`${short[nm]} −${j}`})}
     for(let j=1;j<=K;j++){const n=e+j;out.push({p:n**3/m,ci,lab:`${short[nm]} +${j}`})}});
-  if(tier<2)return out;// Dec 28 (user: "Squares should only be visible when the tertiary cubes are there, not on the above time frame"): up to 9h only
+  if(tier<2)return out;// Dec 28 (user: "Squares should only be visible when the tertiary cubes are there, not on the above time frame"): only with the tertiary cubes
   if(p.SQ)near(3,"Square",x=>"Sq "+x.split(" ").pop());
   if(p.S9)near(4,"Sq9 ",x=>"Sq9 "+x.split(" ").pop());
   if(p.S12)near(5,"Sq12 ",x=>"Sq12 "+x.split(" ").pop());

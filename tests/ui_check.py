@@ -187,10 +187,10 @@ async def main():
             # Cubes switch off above 1W by themselves (Dec 28; was above 1D) and come back on 1D
             cu = await pg.evaluate("(async()=>{const G=window.IG,S=G.S,w=()=>new Promise(r=>setTimeout(r,1200)),on=()=>S.inds.some(x=>x.id==='gann'&&!x.hide);G.setTf('1d');await w();if(!on()){document.querySelector('#cg-gann').click();await w()}const a=on();G.setTf('1M');await w();const b=on();G.setTf('1d');await w();const c=on();G.setTf('1M');await w();document.querySelector('#cg-gann').click();await w();document.querySelector('#cg-gann').click();await w();G.setTf('1d');await w();return[a,b,c,on()]})()")
             ok(cu[0] and not cu[1] and cu[2], f"cubes off on 1M, back on 1D (got {cu})")
-            # Dec 28: 1W primary only, 3D and 1D primary and secondary, 4H and below all (fourth cube only up to 4H; squares not counted)
+            # Dec 29: 1W and 3D primary only, 1D primary and secondary, 4H and below all (fourth cube only up to 4H; squares not counted)
             ct = await pg.evaluate("(async()=>{const G=window.IG,w=()=>new Promise(r=>setTimeout(r,1200)),c=()=>(G.gLv()||[]).filter(x=>x<3);G.setTf('1d');await w();if(!(G.gLv()||[]).length){document.querySelector('#cg-gann').click();await w()}const o={};for(const k of ['1w','3d','1d','4h','1h']){G.setTf(k);await w();o[k]=c()}G.setTf('1d');await w();return o})()")
-            ok(ct.get("1w") == [0] and ct.get("3d") == [0, 1] and ct.get("1d") == [0, 1] and ct.get("4h") == [0, 1, 2] and ct.get("1h") == [0, 1, 2], f"cubes by timeframe: 1W primary, 3D/1D +secondary, 4H/1H all (got {ct})")
-            # Dec 28: squares only where the tertiary cubes show (up to 9H), not on 1D
+            ok(ct.get("1w") == [0] and ct.get("3d") == [0] and ct.get("1d") == [0, 1] and ct.get("4h") == [0, 1, 2] and ct.get("1h") == [0, 1, 2], f"cubes by timeframe: 1W/3D primary, 1D +secondary, 4H/1H all (got {ct})")
+            # Dec 28: squares only where the tertiary cubes show (up to 4H since Dec 29), not on 1D
             sq = await pg.evaluate("(async()=>{const G=window.IG,S=G.S,w=()=>new Promise(r=>setTimeout(r,1200)),g=()=>S.inds.find(x=>x.id==='gann'&&!x.hide);G.setTf('1d');await w();if(!g()){document.querySelector('#cg-gann').click();await w()}const i=g(),old=i.p?Object.assign({},i.p):null;i.p=Object.assign({},i.p||{},{SQ:true});const o={};for(const k of ['1h','1d']){G.setTf(k);await w();o[k]=(G.gLv()||[]).includes(3)}i.p=old;G.setTf('1d');await w();return o})()")
             ok(sq.get("1h") is True and sq.get("1d") is False, f"squares on 1H, not on 1D (got {sq})")
             # Dec 26: Lvl steps on 1H: off -> Lvl1 (this week's daily opens only) -> Lvl2 (plus day/week/month) -> Lvl3 (all) -> off
