@@ -1197,14 +1197,18 @@ function mkWheel(sel,o){// o: keys() list, lab(k) label, cur() key in use, set(k
     w.addEventListener("pointermove",e=>{if(y0==null)return;const dy=e.clientY-y0,dx=e.clientX-x0;
       if(o.side&&!mode&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.3&&o.side.keys().length>1){mode="h";moved=1;WLC.list=o.side.keys();WLC.i0=WLC.i=Math.min(o.side.cur(),WLC.list.length-1);cardShow(WLC,1)}
       if(mode==="h"){const S1=19,d=-Math.round(dx/S1);if(d!==w._hd){w._hd=d;buzz();tick()}WLC.i=((WLC.i0+d)%WLC.list.length+WLC.list.length)%WLC.list.length;WLC.off=Math.max(-WLC.row,Math.min(WLC.row,(dx+d*S1)*WLC.row/S1));cardDraw(WLC);return}
-      if(W.list.length<2)return;if(o.side&&Math.abs(dx)>Math.abs(dy)*1.3&&Math.abs(dy)<12)return;if(Math.abs(dy)>3)moved=1;
+      if(W.list.length<2)return;if(o.side&&Math.abs(dx)>Math.abs(dy)*1.3&&Math.abs(dy)<12)return;
+      // o.dead (Dec 29, stock wheel; user: "Even if my finger is moving little bit while touching it to search ... it just goes to the new
+      // ticker"): the finger has to move this far before the wheel turns, and the turn then starts from there, so a shaky tap stays a tap
+      if(o.dead&&!moved){if(Math.abs(dy)<o.dead)return;y0+=Math.sign(dy)*o.dead;moved=1;return}
+      if(Math.abs(dy)>3)moved=1;
       // finger up = the next item slides into the middle
       // o.slow: more finger travel per step, so the list turns slower; o.pre: a timeframe the finger rests on starts loading
       const P=W.row*(o.slow||1),d=-Math.round(dy/P),n=mod(i0+d);if(d!==w._d){w._d=d;buzz();tick();clearTimeout(w._pf);if(o.pre)w._pf=setTimeout(()=>o.pre(W.list[n]),120)}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(o.slow||1)));W.draw()});
     const end=e=>{if(y0==null)return;w.classList.remove("drag");clearTimeout(w._pf);
       if(mode==="h"){mode=0;y0=null;W.off=0;W.draw();WLC.off=0;cardShow(WLC,0);if(WLC.i!==WLC.i0)o.side.set(WLC.i);return}
       if(!moved){if(!W.list.length){y0=null;if(o.empty)o.empty();return}
-        const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1);else if(o.tap){y0=null;W.off=0;W.draw();W.show(0);commit();o.tap();return}}// in the same tap, so the keyboard can open (Dec 21)
+        const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(!o.tapAll&&y<r.height/3)step(-1);else if(!o.tapAll&&y>r.height*2/3)step(1);else if(o.tap){y0=null;W.off=0;W.draw();W.show(0);commit();o.tap();return}}// in the same tap, so the keyboard can open (Dec 21)
       y0=null;W.off=0;W.draw();W.show(0);if(moved&&W.list[W.i]!==o.cur())buzz(1);commit()};
     w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
     w.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)<2)return;const now=Date.now();if(now-(w._wt||0)<120)return;w._wt=now;
@@ -1234,7 +1238,7 @@ function tfRow(){const el=q("#cg-tfrow");if(!el)return;const ks=allTfs().filter(
   el.onclick=e=>{const b=e.target.closest("[data-tf]");if(b){setTf(b.dataset.tf);return}if(e.target.closest("[data-tfall]"))openIntervals()}}
 const swList=()=>{const L=wl().s;return L.some(x=>x.key===S.sym.key)?L:[S.sym].concat(L)};
 const SW=mkWheel("#cg-swheel",{slow:IOS?1/0.7:1,keys:()=>swList().map(x=>x.key),lab:k=>{const x=swList().find(z=>z.key===k);return x?x.sym:""},
-  cur:()=>S.sym.key,set:k=>{const x=swList().find(z=>z.key===k);if(x)setSym(x)},tap:()=>openSearch(),row:19,wide:1,
+  cur:()=>S.sym.key,set:k=>{const x=swList().find(z=>z.key===k);if(x)setSym(x)},tap:()=>openSearch(),row:19,wide:1,dead:14,tapAll:1,
   side:{keys:()=>S.wls.map(w=>w.n),cur:()=>S.wlc,set:i=>{S.wlc=i;save();const l=wl().s;if(l.length)setSym(l[0]);stockBar();if(!l.length)toast(wl().n+" is empty")}}});
 function toolbar(){
   // bottom bar, like TradingView's phone app: one pill with the stock and timeframe wheels, one with drawing tools, indicators and more. Cubes and Reset sit in the top row; undo and redo under the drawing tools
