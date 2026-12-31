@@ -872,14 +872,12 @@ function legend(p){
   // indicator rows, with a small arrow under them that folds them up into one "⌄ 3" button, like TradingView
   const nI=S.inds.filter(x=>DEF(x.id)).length;
   if(nI&&S.legMin)h+=`<button class="lg-tg min" data-lgt aria-label="Show ${nI} indicator${nI>1?"s":""}" aria-expanded="false">${CHEV_D}<span>${nI}</span></button>`;
-  else if(nI)h+=`<div class="lg-inds">${S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"}).map(x=>indRow(x,i)).join("")}</div><button class="lg-tg" data-lgt aria-label="Hide indicators" aria-expanded="true">${CHEV_U}</button>`;
+  /* Dec 31: lower-panel indicators (RSI, MACD) are listed here too, under the chart's own, and no longer over their panel ("move it to
+     the top left only on the main charts ... that RSI label on the RSI panel ... it is a little bit hiding the RSI graphs") */
+  else if(nI)h+=`<div class="lg-inds">${S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"}).concat(S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group==="pane"})).map(x=>indRow(x,i)).join("")}</div><button class="lg-tg" data-lgt aria-label="Hide indicators" aria-expanded="true">${CHEV_U}</button>`;
   morph(el,h)// unchanged text is left alone (live prices redraw this many times)
-  // one small legend at the top of each lower panel
+  // the small legends over the lower panels are gone (Dec 31, see above); any left from before are removed
   const plot=q(".cg-plot"),out=[];
-  if(CH.chart&&CH.panes&&!S.legMin){const ps=CH.chart.panes(),tops=paneTops();
-    for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;const top=tops[inst._pane];
-      out.push([top+4,"cg-legend cg-plg"+(inst.fold?" fold":""),inst.fold?`<button class="lg-tg min" data-plf="${inst.u}" aria-label="Show ${esc(instName(inst,true))}" aria-expanded="false">${CHEV_D}<span>${esc(DEF(inst.id).short||DEF(inst.id).name)}</span></button>`
-        :`<div class="plg-w">${indRow(inst,i)}<button class="lg-tg" data-plf="${inst.u}" aria-label="Fold ${esc(instName(inst,true))}" aria-expanded="true">${CHEV_U}</button></div>`])}}
   const old=[...plot.querySelectorAll(".cg-plg")];
   if(old.length!==out.length){old.forEach(x=>x.remove());out.forEach(([t,c,x])=>{const d=document.createElement("div");d.className=c;d.style.top=t+"px";d.innerHTML=x;d._h=x;plot.appendChild(d)})}
   else out.forEach(([t,c,x],k)=>{const d=old[k];if(d.className!==c)d.className=c;if(d.style.top!==t+"px")d.style.top=t+"px";morph(d,x)});
