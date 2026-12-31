@@ -1203,10 +1203,16 @@ document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.c
 // a soft tick on each wheel step (the user asked for 20%, then a quarter of that, then a tenth of that; Dec 21: 60% quieter again, gain .075 to .03; Dec 23: "Double th volume of timeframe wheel sound tick", .06). Web Audio only starts after a tap, so the first touch wakes it.
 // "ambient" lets the tick mix with any music playing, and the phone's silent switch still mutes it.
 const AU={c:null,b:null};
+/* Dec 31: YouTube stopped when the site opened on iPhone and iPad ("the YouTube video stays like it stops playing"): the "mix with
+   other sound" setting is made before any audio, the tick sound wakes only when a wheel is touched, and it sleeps again 1.5 s after
+   the last tick or when the app is hidden */
+try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}
+let auT=0;const auSleep=()=>{clearTimeout(auT);try{if(AU.c&&AU.c.state==="running")AU.c.suspend().catch(()=>{})}catch(e){}};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)auSleep()});
 function tickInit(){try{if(!AU.c){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}AU.c=new C()}
   if(AU.c.state!=="running")AU.c.resume().catch(()=>{})}catch(e){}}
-["pointerdown","pointerup","touchend","keydown"].forEach(ev=>document.addEventListener(ev,()=>{if(!AU.c||AU.c.state!=="running")tickInit()},{capture:true,passive:true}));
-function tick(){const c=AU.c;if(!c||c.state!=="running")return;try{
+["pointerdown","pointerup","touchend","keydown"].forEach(ev=>document.addEventListener(ev,e=>{if((!AU.c||AU.c.state!=="running")&&(ev==="keydown"||(e.target.closest&&e.target.closest(".cg-wheel"))))tickInit()},{capture:true,passive:true}));
+function tick(){const c=AU.c;if(!c)return;if(c.state!=="running")c.resume().catch(()=>{});clearTimeout(auT);auT=setTimeout(auSleep,1500);if(c.state!=="running")return;try{
   if(!AU.b){const n=Math.ceil(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
     for(let i=0;i<n;i++){const x=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*x)*.7+(Math.random()*2-1)*.3)*Math.exp(-x*320)}AU.b=b}
   const s=c.createBufferSource(),g=c.createGain();g.gain.value=.06;s.buffer=AU.b;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
