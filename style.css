@@ -1025,3 +1025,14 @@ html[data-theme=mono] .cg-lvlm{--tv:#000}html[data-theme=noir] .cg-lvlm{--tv:#ff
 html[data-theme=noir] #cg-lvlm.cg-lvlm button.on{color:#000}
 #cg-lvlm.cg-lvlm button:disabled{opacity:.35}
 #cg-lvlm.cg-lvlm .lm-off{margin-left:auto;font-weight:600}
+/* Jan 2: watchlist, drawing and indicators buttons further apart and each in its own colour ("accidentally pressing the indicator button
+   ... and the drawing button. Mostly on Android ... label them with a different color") */
+.cg-tvb .tvb-ic{gap:6px}
+#cg-wlb{color:#e65100}#cg-draw{color:#7b1fa2}#cg-fx{color:#00897b}
+html[data-theme=night] #cg-wlb,html[data-theme=noir] #cg-wlb{color:#ffb74d}
+html[data-theme=night] #cg-draw,html[data-theme=noir] #cg-draw{color:#ce93d8}
+html[data-theme=night] #cg-fx,html[data-theme=noir] #cg-fx{color:#4db6ac}
+#cg-draw.on{color:#7b1fa2}html[data-theme=night] #cg-draw.on,html[data-theme=noir] #cg-draw.on{color:#ce93d8}
+@media (max-width:440px){.cg-tvb .tvb-ic{gap:4px}.cg-tvb .tvb-ic .tvb-b{width:32px}}
+@media (max-width:370px){.cg-tvb .tvb-ic .tvb-b{width:28px}}
+@media (max-width:330px){.cg-tvb .tvb-ic{gap:2px}.cg-tvb .tvb-ic .tvb-b{width:28px}}
