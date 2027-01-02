@@ -497,7 +497,7 @@ body[data-v=chart] .wrap{padding-top:calc(6px + env(safe-area-inset-top))}
 /* undo and redo float under the drawing tools column on the left */
 .cg-dtools{bottom:128px}
 .cg-dhist{display:none;position:absolute;left:6px;bottom:34px;z-index:4;flex-direction:column;gap:6px}
-.cg-card.drawing .cg-dhist{display:flex}
+.cg-card.drawing .cg-dhist,.cg-card.ur-on .cg-dhist{display:flex}
 .cg-dhist .dh{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--tv-line);box-shadow:0 2px 8px rgba(0,0,0,.14);color:var(--ink)}
 .cg-dhist .dh svg{width:21px;height:21px}
 .cg-dhist .dh:disabled{opacity:1;color:var(--muted)}
