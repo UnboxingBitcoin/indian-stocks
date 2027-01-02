@@ -832,8 +832,8 @@ async function day(){// change on the day for the header: today's daily bar agai
 /* ---------- legend & header ---------- */
 function valAt(inst,k,i){const r=inst._r;if(!r||!r.plots[k])return null;const v=r.plots[k].d[i];return v==null||!isFinite(v)?null:v}
 function fmtV(inst,v){if(v==null)return"–";if(inst._pane===0)return fp(v);const a=Math.abs(v);return a>=1e5?fv(v):v.toFixed(a>=1?2:a>=.01?4:6)}
-function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
-  const gear=`<button class="lg-b" data-set="${inst.u}" aria-label="Settings">⚙</button><button class="lg-b" data-del="${inst.u}" aria-label="Remove">✕</button>`;
+function indRow(inst,i,top){const d=DEF(inst.id);if(!d)return"";
+  const gear=top===2?"":`<button class="lg-b" data-set="${inst.u}" aria-label="Settings">⚙</button><button class="lg-b" data-del="${inst.u}" aria-label="Remove">✕</button>`;
   if(inst.id==="lvl"){const p=instP(inst);const dots=[["D","PD"],["W","PW"],["M","PM"],["Q","PQ"]].map((g,ci)=>p[g[0]]||p[g[1]]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Key levels</span>${dots}${gear}</div>`}
   if(inst.id==="gann"){const p=instP(inst);const dots=GORD.map(ci=>gOn(p,GT[ci][0])?`<i class="dot" style="background:${gColI(inst,ci)}"></i>`:"").join("");
@@ -876,8 +876,11 @@ function legend(p){
      the top left only on the main charts ... that RSI label on the RSI panel ... it is a little bit hiding the RSI graphs") */
   else if(nI)h+=`<div class="lg-inds">${S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"}).concat(S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group==="pane"})).map(x=>indRow(x,i)).join("")}</div><button class="lg-tg" data-lgt aria-label="Hide indicators" aria-expanded="true">${CHEV_U}</button>`;
   morph(el,h)// unchanged text is left alone (live prices redraw this many times)
-  // the small legends over the lower panels are gone (Dec 31, see above); any left from before are removed
+  // the small legends over the lower panels are gone (Dec 31, see above), except while the crosshair is on the chart: then each lower
+  // panel shows its values at its top left, even with the list folded (Jan 2: "if I move in the crosshair on the line, I should see ...
+  // the numbers of the levels in the left top in the RSI panel. Even if the ... RSI expand button is off")
   const plot=q(".cg-plot"),out=[];
+  if(CH.hover&&CH.chart&&CH.panes){const ps=CH.chart.panes(),tops=paneTops();for(const inst of S.inds){if(!inst._pane||!ps[inst._pane]||inst.hide)continue;out.push([tops[inst._pane]+4,"cg-legend cg-plg",indRow(inst,i,2)])}}
   const old=[...plot.querySelectorAll(".cg-plg")];
   if(old.length!==out.length){old.forEach(x=>x.remove());out.forEach(([t,c,x])=>{const d=document.createElement("div");d.className=c;d.style.top=t+"px";d.innerHTML=x;d._h=x;plot.appendChild(d)})}
   else out.forEach(([t,c,x],k)=>{const d=old[k];if(d.className!==c)d.className=c;if(d.style.top!==t+"px")d.style.top=t+"px";morph(d,x)});
@@ -1519,10 +1522,13 @@ loadDraw();
 try{Object.assign(D,{hide:!!S.dHide,magnet:S.dMag!==false,keep:!!S.dKeep})}catch(e){}
 // every saved change goes on the undo list (for this stock, until the page is reloaded)
 const dstore=()=>{try{const k="ig-draw:"+S.sym.key;if(D.list.length)localStorage.setItem(k,JSON.stringify(D.list));else localStorage.removeItem(k)}catch(e){}mirror();if(window.igSync)igSync.touchD(S.sym.key)};
-const dsave=()=>{const cur=JSON.stringify(D.list);if(cur!==D.last){D.past.push(D.last);if(D.past.length>100)D.past.shift();D.fut=[];D.last=cur}dstore();histUI()};
+/* Jan 2: the last 50 drawing changes can be undone ("that undo can go up to 40-50"), and Undo/Redo also show while a drawing is selected
+   and for 15 s after any drawing change, not only with the drawing tools open ("sometimes accidentally I move the line or delete the line") */
+const UR={t:0};function urFlash(){const c=q("#cg-card");if(!c)return;c.classList.add("ur-on");clearTimeout(UR.t);UR.t=setTimeout(()=>{UR.t=0;if(!D.sel)c.classList.remove("ur-on")},15000)}
+const dsave=()=>{const cur=JSON.stringify(D.list);if(cur!==D.last){D.past.push(D.last);if(D.past.length>50)D.past.shift();D.fut=[];D.last=cur}dstore();histUI();urFlash()};
 function histUI(){const u=q("#cg-undo"),r=q("#cg-redo");if(u)u.disabled=!(D.past&&D.past.length);if(r)r.disabled=!(D.fut&&D.fut.length)}
 function dHist(d){const from=d<0?D.past:D.fut,to=d<0?D.fut:D.past;if(!from||!from.length)return;to.push(D.last);D.last=from.pop();
-  try{D.list=JSON.parse(D.last)}catch(e){D.list=[]}D.sel=null;D.pend=null;dstore();histUI();try{drawUI()}catch(e){}redraw();toast(d<0?"Undone":"Redone")}
+  try{D.list=JSON.parse(D.last)}catch(e){D.list=[]}D.sel=null;D.pend=null;dstore();histUI();urFlash();try{drawUI()}catch(e){}redraw();toast(d<0?"Undone":"Redone")}
 const shift=()=>tf().sec<86400?tzOff():0;
 /* Dec 30: a timeframe longer than a day that isn't whole days (36H) has candles starting at different hours, so the crosshair and drawing labels show
    the time too, in local time ("the 36-hour time frame does not show when did the candle start") */
@@ -1695,7 +1701,7 @@ function hint(t){const h=q("#cg-hint");h.textContent=t||"";h.classList.toggle("o
 function setTool(t){D.tool=t;D.pend=null;D.hover=null;D.mv=false;if(t)D.sel=null;drawUI();hint("");
   if(t&&coarse()&&CH.chart)curStart();else if(D.cm||!t){if(D.cm)curStop();else if(!t)chartNav(true)}
   stepUI();redraw()}
-function drawUI(){const open=q("#cg-card").classList.contains("drawing");{const c=q("#cg-chart");if(c)c.classList.toggle("dsel",!!(D.sel||D.tool))}
+function drawUI(){const open=q("#cg-card").classList.contains("drawing");q("#cg-card").classList.toggle("ur-on",!!D.sel||!!UR.t);{const c=q("#cg-chart");if(c)c.classList.toggle("dsel",!!(D.sel||D.tool))}
   q("#cg-dtools").innerHTML=`<button class="dt" data-dt="close" aria-label="Close drawing tools">✕</button>`+DTOOLS.map(([k,n,,ic])=>`<button class="dt${D.tool===k?" on":""}" data-dt="${k}" title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></button>`).join("")
     +`<span class="dt-sep"></span><button class="dt${D.magnet?" on":""}" data-dt="magnet" title="Magnet: snap to open, high, low or close" aria-label="Magnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4"/></svg></button>`
     +`<button class="dt${D.hide?" on":""}" data-dt="hide" title="${D.hide?"Show":"Hide"} drawings" aria-label="Hide drawings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${D.hide?'<path d="M4 4l16 16"/>':""}</svg></button>`
